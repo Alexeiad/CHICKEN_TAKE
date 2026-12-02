@@ -20,12 +20,12 @@ RenderSettings:
   m_FogDensity: 0.01
   m_LinearFogStart: 0
   m_LinearFogEnd: 300
-  m_AmbientSkyColor: {r: 0.212, g: 0.227, b: 0.259, a: 1}
+  m_AmbientSkyColor: {r: 0.38012263, g: 0.53288513, b: 0.726, a: 0.726}
   m_AmbientEquatorColor: {r: 0.114, g: 0.125, b: 0.133, a: 1}
   m_AmbientGroundColor: {r: 0.047, g: 0.043, b: 0.035, a: 1}
   m_AmbientIntensity: 1
-  m_AmbientMode: 0
-  m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
+  m_AmbientMode: 3
+  m_SubtractiveShadowColor: {r: 0.25111246, g: 0.3275453, b: 0.5377358, a: 1}
   m_SkyboxMaterial: {fileID: 2100000, guid: f2b1cfade72f4414fbaf8482ad8b5b4e, type: 2}
   m_HaloStrength: 0.5
   m_FlareStrength: 1
@@ -97,7 +97,7 @@ LightmapSettings:
     m_TrainingDataDestination: TrainingData
     m_LightProbeSampleCountMultiplier: 4
   m_LightingDataAsset: {fileID: 112000000, guid: 620cf7c5a3150d04585453075fa90137, type: 2}
-  m_LightingSettings: {fileID: 4890085278179872738, guid: b99e9e312f77f46f6a8264126a1e3ac6, type: 2}
+  m_LightingSettings: {fileID: 0}
 --- !u!196 &4
 NavMeshSettings:
   serializedVersion: 2
@@ -13823,6 +13823,8 @@ GameObject:
   m_Component:
   - component: {fileID: 705507995}
   - component: {fileID: 705507994}
+  - component: {fileID: 705507996}
+  - component: {fileID: 705507997}
   m_Layer: 0
   m_Name: Directional Light
   m_TagString: Untagged
@@ -13841,8 +13843,8 @@ Light:
   serializedVersion: 10
   m_Type: 1
   m_Shape: 0
-  m_Color: {r: 1, g: 0.95686275, b: 0.8392157, a: 1}
-  m_Intensity: 1.5
+  m_Color: {r: 0.9929988, g: 1, b: 0.9103774, a: 1}
+  m_Intensity: 2
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -13851,7 +13853,7 @@ Light:
     m_Type: 2
     m_Resolution: -1
     m_CustomResolution: -1
-    m_Strength: 1
+    m_Strength: 0.75
     m_Bias: 0.05
     m_NormalBias: 0.4
     m_NearPlane: 0.2
@@ -13885,7 +13887,7 @@ Light:
   m_LightShadowCasterMode: 0
   m_AreaSize: {x: 1, y: 1}
   m_BounceIntensity: 1
-  m_ColorTemperature: 6570
+  m_ColorTemperature: 5720
   m_UseColorTemperature: 0
   m_BoundingSphereOverride: {x: 0, y: 0, z: 0, w: 0}
   m_UseBoundingSphereOverride: 0
@@ -13900,13 +13902,133 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 705507993}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.40821788, y: -0.23456968, z: 0.10938163, w: 0.8754261}
+  m_LocalRotation: {x: 0, y: 0.73135364, z: -0.68199843, w: -0}
   m_LocalPosition: {x: 0, y: 3, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 50, y: -30, z: 0}
+--- !u!114 &705507996
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 705507993}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 226a7c81ff554fa45984b7eaed724eae, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  skyboxMaterial: {fileID: 2100000, guid: f2b1cfade72f4414fbaf8482ad8b5b4e, type: 2}
+  sunLight: {fileID: 705507994}
+  timeMultiplier: 0.05
+  fullDaySeconds: 120
+  startTimeOfDay: 0.3
+  animateInEditMode: 0
+  eveningLead: 0.07
+  nightLead: 0.05
+  transitionSmoothness: 1.91
+  orbitTilt: 22
+  orbitYaw: 0
+  minLightIntensity: 0.436
+  ambientIntensity: 0.726
+  ambientDay: {r: 0.5235849, g: 0.7340015, b: 1, a: 1}
+  ambientEvening: {r: 0.3962264, g: 0.19239786, b: 0.06915272, a: 1}
+  ambientNight: {r: 0.18, g: 0.22, b: 0.35, a: 1}
+  sunSize: 0.002
+  sunHorizonBoost: 0.65
+  moonSize: 0.024
+  moonHaloStrength: 0.35
+  cloudScale: 0.72
+  cloudSpeed: {x: 0.06, y: 0.03}
+  cloudWarp: 1.15
+  cloudShadowStrength: 0.4
+  cloudAmbient: 0.45
+  colorShiftSpeed: 0.22
+  colorShiftAmount: 0.06
+  dayState:
+    name: Day
+    skyTop: {r: 0.14, g: 0.46, b: 0.92, a: 1}
+    skyHorizon: {r: 0.7783019, g: 0.9073919, b: 1, a: 1}
+    horizonGlowColor: {r: 1, g: 0.9021806, b: 0.740566, a: 1}
+    horizonGlowStrength: 0.46
+    lightColor: {r: 0.9929988, g: 1, b: 0.9103774, a: 1}
+    lightIntensity: 2
+    cloudBright: {r: 1, g: 0.99, b: 0.97, a: 1}
+    cloudDark: {r: 0.48, g: 0.52, b: 0.61, a: 1}
+    cloudCoverage: 0.7
+    cloudSunLight: 1
+    sunColor: {r: 1, g: 0.9565541, b: 0.8349056, a: 1}
+    sunCoronaStrength: 0.85
+    sunFXStrength: 1
+    glareStrength: 0.75
+    raysStrength: 0.65
+    starsVisibility: 0
+  eveningState:
+    name: Evening
+    skyTop: {r: 0.15, g: 0.19, b: 0.44, a: 1}
+    skyHorizon: {r: 1, g: 0.45, b: 0.15, a: 1}
+    horizonGlowColor: {r: 1, g: 0.38, b: 0.1, a: 1}
+    horizonGlowStrength: 1.35
+    lightColor: {r: 1, g: 0.55, b: 0.28, a: 1}
+    lightIntensity: 2
+    cloudBright: {r: 1, g: 0.72, b: 0.44, a: 1}
+    cloudDark: {r: 0.4, g: 0.34, b: 0.42, a: 1}
+    cloudCoverage: 0.74
+    cloudSunLight: 0.9
+    sunColor: {r: 1, g: 0.88055545, b: 0.8254717, a: 1}
+    sunCoronaStrength: 1.15
+    sunFXStrength: 1.2
+    glareStrength: 0.95
+    raysStrength: 0.85
+    starsVisibility: 0.15
+  nightState:
+    name: Night
+    skyTop: {r: 0.01, g: 0.018, b: 0.05, a: 1}
+    skyHorizon: {r: 0.045, g: 0.075, b: 0.155, a: 1}
+    horizonGlowColor: {r: 0.14, g: 0.24, b: 0.48, a: 1}
+    horizonGlowStrength: 0.2
+    lightColor: {r: 0.45, g: 0.55, b: 0.85, a: 1}
+    lightIntensity: 0.45
+    cloudBright: {r: 0.3, g: 0.36, b: 0.52, a: 1}
+    cloudDark: {r: 0.14, g: 0.16, b: 0.24, a: 1}
+    cloudCoverage: 0.58
+    cloudSunLight: 0
+    sunColor: {r: 1, g: 0.94414103, b: 0.7877358, a: 1}
+    sunCoronaStrength: 0
+    sunFXStrength: 0
+    glareStrength: 0
+    raysStrength: 0
+    starsVisibility: 1
+  timeOfDay: 0.3
+  currentOrbitAngleDeg: 108.00001
+  simTime: 120.9314
+  currentStateName: Day
+--- !u!114 &705507997
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 705507993}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 474bcb49853aa07438625e644c072ee6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_Version: 3
+  m_UsePipelineSettings: 1
+  m_AdditionalLightsShadowResolutionTier: 2
+  m_LightLayerMask: 1
+  m_RenderingLayers: 1
+  m_CustomShadowLayers: 0
+  m_ShadowLayerMask: 1
+  m_ShadowRenderingLayers: 1
+  m_LightCookieSize: {x: 1, y: 1}
+  m_LightCookieOffset: {x: 0, y: 0}
+  m_SoftShadowQuality: 0
 --- !u!1001 &707513675
 PrefabInstance:
   m_ObjectHideFlags: 0
