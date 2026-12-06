@@ -1,4 +1,4 @@
-﻿#if UNITY_EDITOR
+#if UNITY_EDITOR
 using System.IO;
 using System.Text.RegularExpressions;
 using UnityEditor;
@@ -9,7 +9,7 @@ using UnityEngine.UI;
 /// Редакторские утилиты для TesterSettingsPanel. ПОЛОЖИ ЭТОТ ФАЙЛ В ПАПКУ Editor.
 ///  - Tools/Tester Panel/Create Prefab — создаёт префаб Canvas с окном
 ///  - Tools/Tester Panel/Paste Clipboard Into Selected — вставляет JSON из буфера в выделенные SO
-///  - то же самое через шестерёнку (⋮) в инспекторе GameSettingsSO / VehiclesSettings
+///  - то же самое через шестерёнку (⋮) в инспекторе GameSettingsSO / VehiclesSettingsSO
 /// </summary>
 public static class TesterSettingsEditorTools
 {
@@ -25,7 +25,7 @@ public static class TesterSettingsEditorTools
 
         var so = new SerializedObject(panel);
         AssignFirst<GameSettingsSO>(so, "gameSettings");
-        AssignFirst<VehiclesSettings>(so, "vehicleSettings");
+        AssignFirst<VehiclesSettingsSO>(so, "vehicleSettings");
         so.ApplyModifiedPropertiesWithoutUndo();
 
         var canvas = go.GetComponent<Canvas>();
@@ -64,18 +64,18 @@ public static class TesterSettingsEditorTools
     {
         int ok = 0;
         foreach (var obj in Selection.objects)
-            if (obj is GameSettingsSO || obj is VehiclesSettings)
+            if (obj is GameSettingsSO || obj is VehiclesSettingsSO)
                 if (PasteInto(obj)) ok++;
 
         if (ok == 0)
             EditorUtility.DisplayDialog("Tester Panel",
-                "Выдели в Project ассет GameSettingsSO и/или VehiclesSettings и скопируй JSON из окна тестера.", "OK");
+                "Выдели в Project ассет GameSettingsSO и/или VehiclesSettingsSO и скопируй JSON из окна тестера.", "OK");
     }
 
     [MenuItem("CONTEXT/GameSettingsSO/Paste Tester JSON")]
     private static void PasteContextGame(MenuCommand cmd) { PasteInto(cmd.context); }
 
-    [MenuItem("CONTEXT/VehiclesSettings/Paste Tester JSON")]
+    [MenuItem("CONTEXT/VehiclesSettingsSO/Paste Tester JSON")]
     private static void PasteContextVehicles(MenuCommand cmd) { PasteInto(cmd.context); }
 
     private static bool PasteInto(Object target)

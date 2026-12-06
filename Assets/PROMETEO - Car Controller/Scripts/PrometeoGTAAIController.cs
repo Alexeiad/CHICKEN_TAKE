@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.Serialization;
 using UnityEngine.Splines;
@@ -26,7 +26,7 @@ public class PrometeoGTAAIController : MonoBehaviour
 {
     [Header("Settings")]
     [Tooltip("Все числовые настройки ИИ берутся из этого ассета (Bot → AI). Без него используются значения по умолчанию.")]
-    [SerializeField] private VehiclesSettings _settings;
+    [SerializeField] private VehiclesSettingsSO _settings;
 
     [Header("Spline")]
     [FormerlySerializedAs("splineContainer")]
@@ -85,7 +85,7 @@ public class PrometeoGTAAIController : MonoBehaviour
         }
         else
         {
-            Debug.LogWarning("PrometeoGTAAIController: VehiclesSettings не назначен, используются значения по умолчанию.", this);
+            Debug.LogWarning("PrometeoGTAAIController: VehiclesSettingsSO не назначен, используются значения по умолчанию.", this);
             _ai = new BotAISettings();
         }
 

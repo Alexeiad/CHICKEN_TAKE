@@ -5,18 +5,18 @@ using Zenject;
 
 public sealed class Speedometer : MonoBehaviour
 {
-    [Header("Ссылки")]
+    [Header("пїЅпїЅпїЅпїЅпїЅпїЅ")]
     [SerializeField] private TMP_Text _speedText;
     [SerializeField] private RectTransform _needle;
     [SerializeField] private Image _gaugeFill;
 
-    [Header("Настройки")]
+    [Header("пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ")]
     [SerializeField] private float _maxSpeedKmh = 180f;
     [SerializeField] private float _startAngle = 135f;
     [SerializeField] private float _sweepAngle = 270f;
     [SerializeField] private float _smoothTime = 0.08f;
 
-    [Header("Цель")]
+    [Header("пїЅпїЅпїЅпїЅ")]
     [SerializeField] private Transform _targetOverride;
 
     private const float MsToKmh = 3.6f;
@@ -30,7 +30,7 @@ public sealed class Speedometer : MonoBehaviour
     private int _lastShownInt = -1;
 
     [Inject]
-    public void Construct(Vechicle vehicle)
+    public void Construct(VehicleEntity vehicle)
     {
         if (vehicle != null) SetTarget(vehicle.transform);
     }
@@ -39,7 +39,7 @@ public sealed class Speedometer : MonoBehaviour
     {
         if (_needle != null)
         {
-            // Устанавливаем Pivot на самый низ стрелки (центр основания)
+            // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ Pivot пїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ (пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ)
             _needle.pivot = new Vector2(0.5f, 0f);
             _needle.localRotation = Quaternion.Euler(0f, 0f, _startAngle);
         }
@@ -52,7 +52,7 @@ public sealed class Speedometer : MonoBehaviour
     {
         if (_target == null)
         {
-            Vechicle found = FindObjectOfType<Vechicle>();
+            VehicleEntity found = FindObjectOfType<VehicleEntity>();
             if (found != null) SetTarget(found.transform);
         }
     }

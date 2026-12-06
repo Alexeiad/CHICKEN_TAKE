@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.UI;
 
 [RequireComponent(typeof(Rigidbody))]
@@ -15,7 +15,7 @@ public class PrometeoCarController : MonoBehaviour
     private const float IdleEnginePitchDivisor = 25f;
 
     [Header("SETTINGS")]
-    [SerializeField] private VehiclesSettings _settings;
+    [SerializeField] private VehiclesSettingsSO _settings;
     public bool isAi;
 
     [Header("WHEELS")]
@@ -122,11 +122,11 @@ public class PrometeoCarController : MonoBehaviour
 
     private void ResolveSettings()
     {
-        VehiclesSettings settings = _settings;
+        VehiclesSettingsSO settings = _settings;
         if (settings == null)
         {
-            Debug.LogWarning("PrometeoCarController: VehiclesSettings не назначен, используются значения по умолчанию.", this);
-            settings = ScriptableObject.CreateInstance<VehiclesSettings>();
+            Debug.LogWarning("PrometeoCarController: VehiclesSettingsSO не назначен, используются значения по умолчанию.", this);
+            settings = ScriptableObject.CreateInstance<VehiclesSettingsSO>();
         }
 
         _s = settings.shared;
