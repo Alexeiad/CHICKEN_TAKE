@@ -240,7 +240,8 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    m_RemovedComponents: []
+    m_RemovedComponents:
+    - {fileID: 7138606254684208970, guid: 6e56345d0ce50874da14ddd4ef276a91, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents: []
@@ -5815,6 +5816,11 @@ PrefabInstance:
 Transform:
   m_CorrespondingSourceObject: {fileID: 7279860856118759496, guid: d6f89ad5b02341b43a50b18a67b2847c, type: 3}
   m_PrefabInstance: {fileID: 65656383}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &70000900 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 591846099672895951, guid: 5a9832579d30d07459060e933721e826, type: 3}
+  m_PrefabInstance: {fileID: 4233926912981374943}
   m_PrefabAsset: {fileID: 0}
 --- !u!4 &88561909 stripped
 Transform:
@@ -20813,7 +20819,7 @@ MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 8405920641709860472, guid: a5c40eabe146c83469302a9d384429a8, type: 3}
   m_PrefabInstance: {fileID: 496703335291831066}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
+  m_GameObject: {fileID: 1174884457}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 6d30315c22e5a3842926845ccf87f394, type: 3}
@@ -32448,6 +32454,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: PauseButton
       objectReference: {fileID: 0}
+    - target: {fileID: 5238369829676301113, guid: a5c40eabe146c83469302a9d384429a8, type: 3}
+      propertyPath: _startGoal
+      value: 10
+      objectReference: {fileID: 0}
     - target: {fileID: 5313712867504478341, guid: a5c40eabe146c83469302a9d384429a8, type: 3}
       propertyPath: m_Color.b
       value: 1
@@ -32496,6 +32506,14 @@ PrefabInstance:
       propertyPath: m_hasFontAssetChanged
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 8405920641709860472, guid: a5c40eabe146c83469302a9d384429a8, type: 3}
+      propertyPath: pauseObject
+      value: 
+      objectReference: {fileID: 155116472}
+    - target: {fileID: 8405920641709860472, guid: a5c40eabe146c83469302a9d384429a8, type: 3}
+      propertyPath: settingsPanel
+      value: 
+      objectReference: {fileID: 70000900}
     - target: {fileID: 8629560965624433793, guid: a5c40eabe146c83469302a9d384429a8, type: 3}
       propertyPath: m_AnchorMax.x
       value: 1
@@ -32656,18 +32674,6 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 8405920641709860472, guid: a5c40eabe146c83469302a9d384429a8, type: 3}
-      propertyPath: pauseObject
-      value:
-      objectReference: {fileID: 155116472}
-    - target: {fileID: 8405920641709860472, guid: a5c40eabe146c83469302a9d384429a8, type: 3}
-      propertyPath: settingsPanel
-      value:
-      objectReference: {fileID: 70000900}
-    - target: {fileID: 5238369829676301113, guid: a5c40eabe146c83469302a9d384429a8, type: 3}
-      propertyPath: _startGoal
-      value: 10
-      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects:
     - {fileID: 2600312645464362460, guid: a5c40eabe146c83469302a9d384429a8, type: 3}
@@ -32720,22 +32726,6 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
---- !u!114 &496703335291831070 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 1178240818792261747, guid: a5c40eabe146c83469302a9d384429a8, type: 3}
-  m_PrefabInstance: {fileID: 496703335291831066}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
---- !u!1 &496703335291831071 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 863043069086129811, guid: a5c40eabe146c83469302a9d384429a8, type: 3}
-  m_PrefabInstance: {fileID: 496703335291831066}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &3224072142229992083
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -33226,8 +33216,3 @@ SceneRoots:
   - {fileID: 5770354376827913986}
   - {fileID: 125003183}
   - {fileID: 48906435}
---- !u!1 &70000900 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 591846099672895951, guid: 5a9832579d30d07459060e933721e826, type: 3}
-  m_PrefabInstance: {fileID: 4233926912981374943}
-  m_PrefabAsset: {fileID: 0}
