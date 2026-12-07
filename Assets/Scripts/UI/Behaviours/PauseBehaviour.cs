@@ -12,7 +12,7 @@ public class PauseBehaviour : MonoBehaviour
 
     private void Update()
     {
-        if (InformationPointUI.BlocksGameplayInput || TesterSettingsPanel.IsOpen) return;
+        if (InformationPointView.BlocksGameplayInput || TesterSettingsPanel.IsOpen) return;
 #if ENABLE_INPUT_SYSTEM
         if (Keyboard.current == null || !Keyboard.current.escapeKey.wasPressedThisFrame) return;
 #else
@@ -29,7 +29,7 @@ public class PauseBehaviour : MonoBehaviour
     public void Pause()
     {
         if (pauseObject == null || GameState.IsPaused ||
-            InformationPointUI.BlocksGameplayInput || TesterSettingsPanel.IsOpen) return;
+            InformationPointView.BlocksGameplayInput || TesterSettingsPanel.IsOpen) return;
 
         IsPaused = true;
         GameState.Pause(this);
