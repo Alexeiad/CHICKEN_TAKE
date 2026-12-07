@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
@@ -7,64 +6,45 @@ using UnityEngine.InputSystem;
 public class PauseBehaviour : MonoBehaviour
 {
     public GameObject pauseObject;
+    [SerializeField] private GameObject settingsPanel;
 
     public bool IsPaused { get; private set; }
 
-    readonly List<MonoBehaviour> disabled = new List<MonoBehaviour>();
-
-    void Start()
+    private void Update()
     {
-        if (pauseObject != null) pauseObject.SetActive(false);
-    }
-
-    void Update()
-    {
-        if (EscPressed())
-        {
-            if (IsPaused) Resume();
-            else Pause();
-        }
-    }
-
-    bool EscPressed()
-    {
+        if (InformationPointUI.BlocksGameplayInput || TesterSettingsPanel.IsOpen) return;
 #if ENABLE_INPUT_SYSTEM
-        return Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
+        if (Keyboard.current == null || !Keyboard.current.escapeKey.wasPressedThisFrame) return;
 #else
-        return Input.GetKeyDown(KeyCode.Escape);
+        if (!Input.GetKeyDown(KeyCode.Escape)) return;
 #endif
+        if (IsPaused && settingsPanel != null && settingsPanel.activeSelf)
+            settingsPanel.SetActive(false);
+        else if (IsPaused)
+            Resume();
+        else
+            Pause();
     }
 
     public void Pause()
     {
+        if (pauseObject == null || GameState.IsPaused ||
+            InformationPointUI.BlocksGameplayInput || TesterSettingsPanel.IsOpen) return;
+
         IsPaused = true;
-        Time.timeScale = 0f;
-
-        if (pauseObject != null) pauseObject.SetActive(true);
-
-        Camera cam = Camera.main;
-        if (cam != null)
-        {
-            foreach (var script in cam.GetComponents<MonoBehaviour>())
-            {
-                if (script != this && script.enabled)
-                {
-                    script.enabled = false;
-                    disabled.Add(script);
-                }
-            }
-        }
+        GameState.Pause(this);
+        pauseObject.transform.SetAsLastSibling();
+        pauseObject.SetActive(true);
     }
 
     public void Resume()
     {
+        if (!IsPaused) return;
         IsPaused = false;
-        Time.timeScale = 1f;
-
+        if (settingsPanel != null) settingsPanel.SetActive(false);
         if (pauseObject != null) pauseObject.SetActive(false);
-
-        foreach (var script in disabled)
-            if (script != null) script.enabled = true;
-        disabled.Clear();
+        GameState.Resume(this);
     }
+
+    private void OnDisable() => Resume();
 }

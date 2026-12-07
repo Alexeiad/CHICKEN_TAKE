@@ -29,8 +29,8 @@ public class AudioSettings
         _musicBus = RuntimeManager.GetBus("bus:/Music");
         _sfxBus = RuntimeManager.GetBus("bus:/FX");
 
-        // Применяем громкость из PlayerPrefs при создании
-        SetMasterVolume(GetMasterVolume());
+        // Применяем громкость из PlayerPrefs при создании
+        SetMasterVolume(GetMasterVolume());
         SetMusicVolume(GetMusicVolume());
         SetSFXVolume(GetSFXVolume());
     }

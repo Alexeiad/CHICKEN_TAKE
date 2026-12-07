@@ -29,11 +29,6 @@ public class InformationPointView : MonoBehaviour
     private GameObject prompt;
 
     private float nearbyTime;
-    private float savedTimeScale;
-
-    private CursorLockMode savedLock;
-    private bool savedVisible;
-
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
     {
@@ -151,7 +146,7 @@ public class InformationPointView : MonoBehaviour
 
     public void Open()
     {
-        if (BlocksGameplayInput)
+        if (BlocksGameplayInput || GameState.IsPaused || TesterSettingsPanel.IsOpen)
             return;
 
         if (!isActiveAndEnabled)
@@ -169,15 +164,8 @@ public class InformationPointView : MonoBehaviour
         if (player.State == Player.VehicleState.InVehicle)
             return;
 
-        SaveGameState();
-
         active = this;
-
-        Time.timeScale = 0f;
-
-        Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = true;
-
+        GameState.Pause(this);
         ShowPrompt(false);
 
         try
@@ -208,25 +196,11 @@ public class InformationPointView : MonoBehaviour
 
         DestroyView();
         DisableCanvas();
-        RestoreGameState();
+        GameState.Resume(this);
 
         active = null;
         lastClosedFrame = Time.frameCount;
         nearbyTime = 0f;
-    }
-
-    private void SaveGameState()
-    {
-        savedTimeScale = Time.timeScale;
-        savedLock = Cursor.lockState;
-        savedVisible = Cursor.visible;
-    }
-
-    private void RestoreGameState()
-    {
-        Time.timeScale = savedTimeScale;
-        Cursor.lockState = savedLock;
-        Cursor.visible = savedVisible;
     }
 
     private void DestroyView()
