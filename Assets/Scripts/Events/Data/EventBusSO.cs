@@ -15,6 +15,6 @@ public class EventBusSO : ScriptableObject
     public Action ExitVehicleRequested;
 
     // —осто€ние "сидит/не сидит" Ч слушает UI и всЄ, чему нужно это знать
-    public Action<Vehicle> VehicleEntered;
+    public Action<VehicleEntity> VehicleEntered;
     public Action VehicleExited;
 }
