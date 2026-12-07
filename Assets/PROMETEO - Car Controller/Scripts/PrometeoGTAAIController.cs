@@ -336,7 +336,7 @@ public class PrometeoGTAAIController : MonoBehaviour
             foreach (var hit in hits)
             {
                 var otherAI = hit.GetComponentInParent<PrometeoGTAAIController>();
-                var vehicleScript = hit.GetComponentInParent<Vehicle>();
+                var vehicleScript = hit.GetComponentInParent<VehicleEntity>();
 
                 Transform enemyTransform = null;
                 if (otherAI != null && otherAI != this) enemyTransform = otherAI.transform;
@@ -359,7 +359,7 @@ public class PrometeoGTAAIController : MonoBehaviour
         if (Physics.SphereCast(castOrigin, _ai.obstacleDetectRadius, transform.forward, out RaycastHit hitInfo, _ai.obstacleDetectDistance))
         {
             var otherAI = hitInfo.collider.GetComponentInParent<PrometeoGTAAIController>();
-            var vehicleScript = hitInfo.collider.GetComponentInParent<Vehicle>();
+            var vehicleScript = hitInfo.collider.GetComponentInParent<VehicleEntity>();
 
             if ((otherAI != null && otherAI != this) || vehicleScript != null)
             {

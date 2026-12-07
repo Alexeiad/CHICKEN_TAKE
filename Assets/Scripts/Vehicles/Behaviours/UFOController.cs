@@ -109,11 +109,11 @@ public class UFOController : MonoBehaviour
 
     private bool CheckVehicleNearby()
     {
-        Vehicle[] vehicles = FindObjectsByType<Vehicle>(
+        VehicleEntity[] vehicles = FindObjectsByType<VehicleEntity>(
             FindObjectsSortMode.None
         );
 
-        foreach (Vehicle vehicle in vehicles)
+        foreach (VehicleEntity vehicle in vehicles)
         {
             if (vehicle == null)
                 continue;
