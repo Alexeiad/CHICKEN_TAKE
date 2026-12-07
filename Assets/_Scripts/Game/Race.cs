@@ -1,6 +1,5 @@
 using System.Collections;
 using System.Collections.Generic;
-using System.Text;
 using TMPro;
 using Unity.Mathematics;
 using UnityEngine;
@@ -70,10 +69,6 @@ public class Race : MonoBehaviour
 
     [Header("UI")]
     [SerializeField] private TMP_Text _countdownText;
-    [SerializeField] private GameObject _finishWindow;
-    [SerializeField] private TMP_Text _standingsText;
-    [SerializeField] private TMP_Text _resultsText;
-
     private const int StartKnot = 1;
     private const int MinKnots = 4;
 
@@ -82,7 +77,6 @@ public class Race : MonoBehaviour
 
     private readonly List<RacerState> _racers = new List<RacerState>();
     private readonly HashSet<IEntity> _registrySet = new HashSet<IEntity>();
-    private readonly StringBuilder _sb = new StringBuilder(256);
 
     private IEntityRegistry<IEntity> _registry;
     private Vechicle _playerVehicle;
@@ -107,9 +101,6 @@ public class Race : MonoBehaviour
 
     private IEnumerator Start()
     {
-        if (_finishWindow != null)
-            _finishWindow.SetActive(false);
-
         _finishT = CalculateFinishT();
         CacheFinishLine();
 
@@ -262,7 +253,7 @@ public class Race : MonoBehaviour
     private IEnumerator Countdown()
     {
         _countdownActive = true;
-        GameState.Pause();
+        GameState.Pause(this);
         HoldRacersAtCurrentPositions();
 
         if (_countdownText != null)
@@ -281,7 +272,7 @@ public class Race : MonoBehaviour
             _countdownText.gameObject.SetActive(false);
 
         _countdownActive = false;
-        GameState.Resume();
+        GameState.Resume(this);
     }
 
     private void HoldRacersAtCurrentPositions()
@@ -402,40 +393,7 @@ public class Race : MonoBehaviour
             _racers[i].IsPlayer = _playerVehicle != null && ReferenceEquals(_racers[i].Entity, _playerVehicle);
         }
 
-        UpdateStandingsUI();
         _raceEvents?.RaiseStandingsUpdated(_racers);
-    }
-
-    private void UpdateStandingsUI()
-    {
-        if (_standingsText == null) return;
-
-        _sb.Clear();
-        _sb.Append("<size=70%><color=#AAAAAA>")
-           .Append("<pos=0%>#<pos=8%>Имя<pos=62%>км/ч<pos=82%>км")
-           .Append("</color></size>\n");
-
-        for (int i = 0; i < _racers.Count; i++)
-        {
-            if (i > 0) _sb.Append('\n');
-
-            bool isLeader = i == 0;
-            bool isPlayer = _racers[i].IsPlayer;
-
-            RacerState racer = _racers[i];
-
-            string line = $"<pos=0%>{i + 1}<pos=8%>{racer.Name ?? "—"}{(isPlayer ? " (Вы)" : string.Empty)}" +
-                          $"<pos=62%>{racer.SpeedKmh:F0}<pos=82%>{racer.DistanceKm:F2}";
-
-            if (isPlayer)
-                _sb.Append("<color=#FFD700>").Append(line).Append("</color>");
-            else if (isLeader)
-                _sb.Append("<color=#00FF00>").Append(line).Append("</color>");
-            else
-                _sb.Append(line);
-        }
-
-        _standingsText.text = _sb.ToString();
     }
 
     private void CacheFinishLine()
@@ -484,40 +442,16 @@ public class Race : MonoBehaviour
             _racers[i].IsPlayer = _playerVehicle != null && ReferenceEquals(_racers[i].Entity, _playerVehicle);
         }
 
-        UpdateStandingsUI();
         _raceEvents?.RaiseRaceFinished(winner, _racers);
 
-        if (_resultsText != null && _standingsText != null)
-            _resultsText.text = _standingsText.text;
-
         LogResults();
-
-        if (_finishWindow != null)
-        {
-            _finishWindow.SetActive(true);
-            CanvasGroup group = _finishWindow.GetComponent<CanvasGroup>();
-            if (group != null)
-            {
-                group.alpha = 1f;
-                group.interactable = true;
-                group.blocksRaycasts = true;
-            }
-        }
-
-        UnlockCursor();
-        GameState.Pause();
+        GameState.Pause(this);
     }
 
     private void LogResults()
     {
         foreach (RacerState racer in _racers)
             Debug.Log($"{racer.Place}. {racer.Name} | {racer.DistanceKm:F2} км | {racer.SpeedKmh:F0} км/ч");
-    }
-
-    private void UnlockCursor()
-    {
-        Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = true;
     }
 
 #if UNITY_EDITOR
@@ -550,6 +484,7 @@ public class Race : MonoBehaviour
 
     private void OnDestroy()
     {
-        GameState.Resume();
+        _raceEvents?.ClearStandings();
+        GameState.Resume(this);
     }
 }

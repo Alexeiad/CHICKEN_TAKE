@@ -9,13 +9,13 @@ public class ChickenGoalUI : MonoBehaviour
     [SerializeField] private GameObject _victoryCanvas;
 
     [Header("Goal")]
-    [Tooltip("Стартовая цель. Используется только при сбросе/нулевом прогрессе")]
+    [Tooltip("РЎС‚Р°СЂС‚РѕРІР°СЏ С†РµР»СЊ. РСЃРїРѕР»СЊР·СѓРµС‚СЃСЏ С‚РѕР»СЊРєРѕ РїСЂРё СЃР±СЂРѕСЃРµ/РЅСѓР»РµРІРѕРј РїСЂРѕРіСЂРµСЃСЃРµ")]
     [SerializeField] private int _startGoal = 10;
 
-    [Tooltip("Коэффициент геометрической прогрессии")]
+    [Tooltip("РљРѕСЌС„С„РёС†РёРµРЅС‚ РіРµРѕРјРµС‚СЂРёС‡РµСЃРєРѕР№ РїСЂРѕРіСЂРµСЃСЃРёРё")]
     [SerializeField] private float _growthMultiplier = 1.5f;
 
-    [Tooltip("Округление цели до этого шага")]
+    [Tooltip("РћРєСЂСѓРіР»РµРЅРёРµ С†РµР»Рё РґРѕ СЌС‚РѕРіРѕ С€Р°РіР°")]
     [SerializeField] private int _roundStep = 5;
 
     [Header("Save")]
@@ -45,6 +45,7 @@ public class ChickenGoalUI : MonoBehaviour
     {
         if (_zoneEvent != null)
             _zoneEvent.OnSell -= OnSell;
+        ResumeGame();
     }
 
     private void OnSell(int coins, int chickens)
@@ -74,26 +75,16 @@ public class ChickenGoalUI : MonoBehaviour
 
     private void ShowVictory()
     {
-        if (_victoryCanvas != null)
-            _victoryCanvas.SetActive(true);
-
-        SetCameraScriptsActive(false);
-
-        Time.timeScale = 0f;
-        Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = true;
+        if (_victoryCanvas == null) return;
+        _victoryCanvas.transform.SetAsLastSibling();
+        _victoryCanvas.SetActive(true);
+        GameState.Pause(this);
     }
 
     public void ResumeGame()
     {
-        if (_victoryCanvas != null)
-            _victoryCanvas.SetActive(false);
-
-        SetCameraScriptsActive(true);
-
-        Time.timeScale = 1f;
-        Cursor.lockState = CursorLockMode.Locked;
-        Cursor.visible = false;
+        if (_victoryCanvas != null) _victoryCanvas.SetActive(false);
+        GameState.Resume(this);
     }
 
     public void ResetSave()
@@ -108,20 +99,6 @@ public class ChickenGoalUI : MonoBehaviour
         {
             goalUI.Load();
             goalUI.UpdateText();
-        }
-    }
-
-    private void SetCameraScriptsActive(bool state)
-    {
-        if (Camera.main == null)
-            return;
-
-        foreach (var script in Camera.main.GetComponents<MonoBehaviour>())
-        {
-            if (script != this)
-            {
-                script.enabled = state;
-            }
         }
     }
 

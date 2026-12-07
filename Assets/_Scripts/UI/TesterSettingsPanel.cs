@@ -349,11 +349,6 @@ public class TesterSettingsPanel : MonoBehaviour
     private bool _resetArmed;
     private float _resetArmedUntil;
 
-    private CursorLockMode _prevLock;
-    private bool _prevVisible;
-    private float _prevTimeScale = 1f;
-    private bool _stateSaved;
-
     // =====================================================================
     //  Локализация RU / EN + автоперевод любых имён
     // =====================================================================
@@ -514,29 +509,9 @@ public class TesterSettingsPanel : MonoBehaviour
         }
 
         if (open)
-        {
-            _prevLock = Cursor.lockState;
-            _prevVisible = Cursor.visible;
-            _prevTimeScale = Time.timeScale;
-            _stateSaved = true;
-
-            if (unlockCursorWhenOpen)
-            {
-                Cursor.lockState = CursorLockMode.None;
-                Cursor.visible = true;
-            }
-            if (pauseGameWhenOpen) Time.timeScale = 0f;
-        }
-        else if (_stateSaved)
-        {
-            _stateSaved = false;
-            if (unlockCursorWhenOpen)
-            {
-                Cursor.lockState = _prevLock;
-                Cursor.visible = _prevVisible;
-            }
-            if (pauseGameWhenOpen) Time.timeScale = _prevTimeScale;
-        }
+            GameState.Pause(this, pauseGameWhenOpen, unlockCursorWhenOpen);
+        else
+            GameState.Resume(this);
     }
 
     // =====================================================================

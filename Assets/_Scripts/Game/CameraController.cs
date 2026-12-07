@@ -72,7 +72,7 @@ public class CameraController : MonoBehaviour
     {
         GameState.PauseChanged -= OnPauseChanged;
         GameState.PauseChanged += OnPauseChanged;
-        ApplyPauseCursorState(GameState.IsPaused);
+        OnPauseChanged(GameState.IsPaused);
     }
 
     private void UnsubscribeGameState()
@@ -138,20 +138,10 @@ public class CameraController : MonoBehaviour
 
     private void OnPauseChanged(bool paused)
     {
-        ApplyPauseCursorState(paused);
-
         if (paused)
             _distanceTween?.Pause();
         else
             _distanceTween?.Play();
-    }
-
-    private static void ApplyPauseCursorState(bool paused)
-    {
-        if (!paused) return;
-
-        Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = true;
     }
 
     private void Rotation()

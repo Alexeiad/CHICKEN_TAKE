@@ -50,7 +50,7 @@ public class PlayerInputController : ITickable
             .OfType<Player>()
             .FirstOrDefault();
 
-        if (InformationPointUI.BlocksGameplayInput)
+        if (GameState.IsPaused || InformationPointUI.BlocksGameplayInput)
         {
             _footstepAudio?.StopFootsteps();
 

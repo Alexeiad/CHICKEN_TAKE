@@ -20570,7 +20570,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &1152661288
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -20808,19 +20808,17 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 9072075211112458851, guid: a5c40eabe146c83469302a9d384429a8, type: 3}
   m_PrefabInstance: {fileID: 496703335291831066}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &1174884463
+--- !u!114 &1174884463 stripped
 MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
+  m_CorrespondingSourceObject: {fileID: 8405920641709860472, guid: a5c40eabe146c83469302a9d384429a8, type: 3}
+  m_PrefabInstance: {fileID: 496703335291831066}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1174884457}
+  m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 6d30315c22e5a3842926845ccf87f394, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  pauseObject: {fileID: 155116472}
 --- !u!114 &1174884468
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -32658,6 +32656,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 8405920641709860472, guid: a5c40eabe146c83469302a9d384429a8, type: 3}
+      propertyPath: pauseObject
+      value:
+      objectReference: {fileID: 155116472}
+    - target: {fileID: 8405920641709860472, guid: a5c40eabe146c83469302a9d384429a8, type: 3}
+      propertyPath: settingsPanel
+      value:
+      objectReference: {fileID: 70000900}
+    - target: {fileID: 5238369829676301113, guid: a5c40eabe146c83469302a9d384429a8, type: 3}
+      propertyPath: _startGoal
+      value: 10
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects:
     - {fileID: 2600312645464362460, guid: a5c40eabe146c83469302a9d384429a8, type: 3}
@@ -32674,13 +32684,7 @@ PrefabInstance:
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 3146444389237749335, guid: a5c40eabe146c83469302a9d384429a8, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 1174884463}
-    - targetCorrespondingSourceObject: {fileID: 3146444389237749335, guid: a5c40eabe146c83469302a9d384429a8, type: 3}
-      insertIndex: -1
       addedObject: {fileID: 1174884468}
-    - targetCorrespondingSourceObject: {fileID: 863043069086129811, guid: a5c40eabe146c83469302a9d384429a8, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 496703335291831072}
     - targetCorrespondingSourceObject: {fileID: 3625145080726573944, guid: a5c40eabe146c83469302a9d384429a8, type: 3}
       insertIndex: -1
       addedObject: {fileID: 496703335291831069}
@@ -32732,25 +32736,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 863043069086129811, guid: a5c40eabe146c83469302a9d384429a8, type: 3}
   m_PrefabInstance: {fileID: 496703335291831066}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &496703335291831072
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 496703335291831071}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 937b25bc1c5133448a2d551ff563437a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  _zoneEvent: {fileID: 11400000, guid: 305b53f79fb895c4ca08dd796a411b84, type: 2}
-  _goalText: {fileID: 496703335291831070}
-  _victoryCanvas: {fileID: 0}
-  _startGoal: 10
-  _growthMultiplier: 1.5
-  _roundStep: 5
-  _saveKey: ChickenGoal
 --- !u!1001 &3224072142229992083
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -32817,7 +32802,7 @@ PrefabInstance:
     m_TransformParent: {fileID: 1174884462}
     m_Modifications:
     - target: {fileID: 77046649717444685, guid: 5a9832579d30d07459060e933721e826, type: 3}
-      propertyPath: m_Delegates.Array.data[0].callback.m_PersistentCalls.m_Calls.Array.data[0].m_Target
+      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_Target
       value: 
       objectReference: {fileID: 1174884463}
     - target: {fileID: 3300488680004279550, guid: 5a9832579d30d07459060e933721e826, type: 3}
@@ -33241,3 +33226,8 @@ SceneRoots:
   - {fileID: 5770354376827913986}
   - {fileID: 125003183}
   - {fileID: 48906435}
+--- !u!1 &70000900 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 591846099672895951, guid: 5a9832579d30d07459060e933721e826, type: 3}
+  m_PrefabInstance: {fileID: 4233926912981374943}
+  m_PrefabAsset: {fileID: 0}

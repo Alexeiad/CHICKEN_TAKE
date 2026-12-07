@@ -17,4 +17,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/_Scenes/_Build/3_Scene-Arena.unity
     guid: 63a6c65790a39d447bff64d1ff8460ab
+  - enabled: 1
+    path: Assets/_Scenes/_Build/_4_RACE_PREW.unity
+    guid: 462839b31aaada9479a0c0bf6ff68293
   m_configObjects: {}

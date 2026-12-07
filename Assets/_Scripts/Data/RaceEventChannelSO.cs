@@ -11,9 +11,17 @@ public class RaceEventChannelSO : ScriptableObject
 
     public IReadOnlyList<RacerState> LastStandings { get; private set; }
 
-    public void RaiseRaceStarted()
+    public bool HasFinished { get; private set; }
+
+    public void ClearStandings()
     {
         LastStandings = null;
+        HasFinished = false;
+    }
+
+    public void RaiseRaceStarted()
+    {
+        ClearStandings();
         OnRaceStarted?.Invoke();
     }
 
@@ -25,12 +33,10 @@ public class RaceEventChannelSO : ScriptableObject
 
     public void RaiseRaceFinished(RacerState winner, IReadOnlyList<RacerState> finalStandings)
     {
+        HasFinished = true;
         LastStandings = finalStandings;
         OnRaceFinished?.Invoke(winner, finalStandings);
     }
 
-    private void OnDisable()
-    {
-        LastStandings = null;
-    }
+    private void OnDisable() => ClearStandings();
 }
