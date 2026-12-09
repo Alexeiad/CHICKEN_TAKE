@@ -253,7 +253,7 @@ public class Race : MonoBehaviour
     private IEnumerator Countdown()
     {
         _countdownActive = true;
-        GameState.Pause(this);
+        GameState.Pause();
         HoldRacersAtCurrentPositions();
 
         if (_countdownText != null)
@@ -272,7 +272,7 @@ public class Race : MonoBehaviour
             _countdownText.gameObject.SetActive(false);
 
         _countdownActive = false;
-        GameState.Resume(this);
+        GameState.Resume();
     }
 
     private void HoldRacersAtCurrentPositions()
@@ -445,7 +445,7 @@ public class Race : MonoBehaviour
         _raceEvents?.RaiseRaceFinished(winner, _racers);
 
         LogResults();
-        GameState.Pause(this);
+        GameState.Pause();
     }
 
     private void LogResults()
@@ -485,6 +485,6 @@ public class Race : MonoBehaviour
     private void OnDestroy()
     {
         _raceEvents?.ClearStandings();
-        GameState.Resume(this);
+        GameState.Resume();
     }
 }

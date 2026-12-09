@@ -165,7 +165,7 @@ public class InformationPointView : MonoBehaviour
             return;
 
         active = this;
-        GameState.Pause(this);
+        GameState.Pause();
         ShowPrompt(false);
 
         try
@@ -196,7 +196,7 @@ public class InformationPointView : MonoBehaviour
 
         DestroyView();
         DisableCanvas();
-        GameState.Resume(this);
+        GameState.Resume();
 
         active = null;
         lastClosedFrame = Time.frameCount;

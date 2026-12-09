@@ -509,9 +509,9 @@ public class TesterSettingsPanel : MonoBehaviour
         }
 
         if (open)
-            GameState.Pause(this, pauseGameWhenOpen, unlockCursorWhenOpen);
+            GameState.Pause();
         else
-            GameState.Resume(this);
+            GameState.Resume();
     }
 
     // =====================================================================

@@ -1,13 +1,18 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 public class GateOfMiniGame : Gate
 {
     [SerializeField] private GameObject _miniGamePanel;
 
-    public override void LoadScene()
+    protected override void OnEnterZone()
     {
+        if (_miniGamePanel == null)
+        {
+            Debug.LogError("[GateOfMiniGame] _miniGamePanel не назначен", this);
+            return;
+        }
+
         _miniGamePanel.SetActive(true);
-        GameState.Pause(this);
+        GameState.Pause();
     }
 }

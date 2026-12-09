@@ -38,10 +38,9 @@ public class PauseBehaviour : MonoBehaviour
 
     public void CloseOpenObjects()
     {
-        for (int i = 0; i < pauseObjects.Count; i++)
+        foreach (var obj in pauseObjects)
         {
-            GameObject obj = pauseObjects[i];
-            if (obj != null && (obj.activeSelf || obj.activeInHierarchy))
+            if (obj != null && obj.activeSelf)
                 obj.SetActive(false);
         }
     }
@@ -51,19 +50,19 @@ public class PauseBehaviour : MonoBehaviour
         if (pauseObject == null || GameState.IsPaused ||
             InformationPointView.BlocksGameplayInput || TesterSettingsPanel.IsOpen) return;
 
-        GameState.Pause(this);
+        GameState.Pause();
         pauseObject.transform.SetAsLastSibling();
         pauseObject.SetActive(true);
     }
 
     public void Resume()
     {
-        CloseOpenObjects(); // ← вот это было нужно
+        CloseOpenObjects();
 
         if (pauseObject != null && pauseObject.activeSelf)
             pauseObject.SetActive(false);
 
-        GameState.Resume(this);
+        GameState.Resume();
     }
 
     private void OnDisable() => Resume();
