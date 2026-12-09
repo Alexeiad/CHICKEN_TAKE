@@ -1,3 +1,4 @@
+﻿using System.Collections.Generic;
 using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
@@ -6,24 +7,43 @@ using UnityEngine.InputSystem;
 public class PauseBehaviour : MonoBehaviour
 {
     public GameObject pauseObject;
-    [SerializeField] private GameObject settingsPanel;
-
-    public bool IsPaused { get; private set; }
+    [SerializeField] private List<GameObject> pauseObjects = new List<GameObject>();
 
     private void Update()
     {
         if (InformationPointView.BlocksGameplayInput || TesterSettingsPanel.IsOpen) return;
+
 #if ENABLE_INPUT_SYSTEM
         if (Keyboard.current == null || !Keyboard.current.escapeKey.wasPressedThisFrame) return;
 #else
         if (!Input.GetKeyDown(KeyCode.Escape)) return;
 #endif
-        if (IsPaused && settingsPanel != null && settingsPanel.activeSelf)
-            settingsPanel.SetActive(false);
-        else if (IsPaused)
+
+        if (GameState.IsPaused || (pauseObject != null && pauseObject.activeSelf))
             Resume();
         else
             Pause();
+    }
+
+    public void SetPauseObjects(IEnumerable<GameObject> objects)
+    {
+        pauseObjects.Clear();
+        if (objects == null) return;
+        foreach (var obj in objects)
+        {
+            if (obj != null && !pauseObjects.Contains(obj))
+                pauseObjects.Add(obj);
+        }
+    }
+
+    public void CloseOpenObjects()
+    {
+        for (int i = 0; i < pauseObjects.Count; i++)
+        {
+            GameObject obj = pauseObjects[i];
+            if (obj != null && (obj.activeSelf || obj.activeInHierarchy))
+                obj.SetActive(false);
+        }
     }
 
     public void Pause()
@@ -31,7 +51,6 @@ public class PauseBehaviour : MonoBehaviour
         if (pauseObject == null || GameState.IsPaused ||
             InformationPointView.BlocksGameplayInput || TesterSettingsPanel.IsOpen) return;
 
-        IsPaused = true;
         GameState.Pause(this);
         pauseObject.transform.SetAsLastSibling();
         pauseObject.SetActive(true);
@@ -39,10 +58,11 @@ public class PauseBehaviour : MonoBehaviour
 
     public void Resume()
     {
-        if (!IsPaused) return;
-        IsPaused = false;
-        if (settingsPanel != null) settingsPanel.SetActive(false);
-        if (pauseObject != null) pauseObject.SetActive(false);
+        CloseOpenObjects(); // ← вот это было нужно
+
+        if (pauseObject != null && pauseObject.activeSelf)
+            pauseObject.SetActive(false);
+
         GameState.Resume(this);
     }
 

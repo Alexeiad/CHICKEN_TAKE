@@ -10,6 +10,6 @@ public class TutorialHintView : MonoBehaviour
 
     public TutorialHintType HintType => _hintType;
 
-    private void OnEnable() => TutorialHintManager.Register(this);
-    private void OnDisable() => TutorialHintManager.Unregister(this);
+    private void OnEnable() => TutorialHint.Register(this);
+    private void OnDisable() => TutorialHint.Unregister(this);
 }

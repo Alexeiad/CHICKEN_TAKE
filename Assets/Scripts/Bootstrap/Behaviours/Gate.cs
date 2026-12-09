@@ -11,11 +11,16 @@ public class Gate : MonoBehaviour
     {
         float distance = Vector3.Distance(transform.position, _targetObject.transform.position);
 
-        if (distance < _distance)
+        if (distance < _distance&&!GameState.IsPaused)
         {
-            BootstrapLoader.TargetSceneIndex = _sceneIndex;
-            SceneManager.LoadScene(0);
+            LoadScene();
             return;
         }
     }
+    public virtual void LoadScene()
+    {
+        BootstrapLoader.TargetSceneIndex = _sceneIndex;
+        SceneManager.LoadScene(0);
+    }
+
 }
