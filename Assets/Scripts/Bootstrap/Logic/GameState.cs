@@ -1,9 +1,12 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 public static class GameState
 {
-    public static bool IsPaused { get; private set; }
+    private static readonly HashSet<object> pauseOwners = new HashSet<object>();
+    private static readonly object defaultOwner = new object();
+    public static bool IsPaused => pauseOwners.Count > 0;
     public static event Action<bool> PauseChanged;
 
     private static float previousScale = 1f;
@@ -13,17 +16,18 @@ public static class GameState
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void Reset()
     {
-        IsPaused = false;
+        pauseOwners.Clear();
         previousScale = 1f;
         previousLock = CursorLockMode.None;
         previousVisibility = true;
         PauseChanged = null;
     }
 
-    public static void Pause()
+    public static void Pause() => Pause(defaultOwner);
+
+    public static void Pause(object owner)
     {
-        if (IsPaused) return;
-        IsPaused = true;
+        if (!pauseOwners.Add(owner) || pauseOwners.Count > 1) return;
 
         // Time
         previousScale = Time.timeScale > 0f ? Time.timeScale : 1f;
@@ -38,11 +42,16 @@ public static class GameState
         PauseChanged?.Invoke(true);
     }
 
-    public static void Resume()
-    {
-        if (!IsPaused) return;
-        IsPaused = false;
+    public static void Resume() => Resume(defaultOwner);
 
+    public static void Resume(object owner)
+    {
+        if (pauseOwners.Remove(owner) && !IsPaused)
+            RestoreGameplay();
+    }
+
+    private static void RestoreGameplay()
+    {
         Time.timeScale = previousScale > 0f ? previousScale : 1f;
         Cursor.lockState = previousLock;
         Cursor.visible = previousVisibility;
@@ -56,8 +65,11 @@ public static class GameState
         else Pause();
     }
 
-    /// <summary>
-    /// Аварийное снятие паузы. Семантически = Resume, оставлен для совместимости вызовов.
-    /// </summary>
-    public static void ForceResume() => Resume();
+    // РџРµСЂРµС…РѕРґ РјРµР¶РґСѓ СЃС†РµРЅР°РјРё Р·Р°РІРµСЂС€Р°РµС‚ РІСЃРµ РїР°СѓР·С‹ РїСЂРµРґС‹РґСѓС‰РµР№ СЃС†РµРЅС‹.
+    public static void ForceResume()
+    {
+        if (!IsPaused) return;
+        pauseOwners.Clear();
+        RestoreGameplay();
+    }
 }

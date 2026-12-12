@@ -14598,7 +14598,6 @@ GameObject:
   - component: {fileID: 786471710}
   - component: {fileID: 786471709}
   - component: {fileID: 786471708}
-  - component: {fileID: 786471707}
   m_Layer: 5
   m_Name: CanvasInfo
   m_TagString: Untagged
@@ -14606,20 +14605,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &786471707
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 786471706}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 27c66f8bca38ee044875b490ab8c74ba, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  _eventBus: {fileID: 11400000, guid: 1fad0481868d2f343813a2dc08ea5e8a, type: 2}
-  _promptRoot: {fileID: 1650263718}
 --- !u!114 &786471708
 MonoBehaviour:
   m_ObjectHideFlags: 0

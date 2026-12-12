@@ -7,6 +7,7 @@ using UnityEngine.InputSystem;
 public class PauseBehaviour : MonoBehaviour
 {
     public GameObject pauseObject;
+    [SerializeField] private GameObject settingsPanel;
     [SerializeField] private List<GameObject> pauseObjects = new List<GameObject>();
 
     private void Update()
@@ -19,7 +20,19 @@ public class PauseBehaviour : MonoBehaviour
         if (!Input.GetKeyDown(KeyCode.Escape)) return;
 #endif
 
-        if (GameState.IsPaused || (pauseObject != null && pauseObject.activeSelf))
+        HandleEscape();
+    }
+
+    private void HandleEscape()
+    {
+        if (settingsPanel != null && settingsPanel.activeInHierarchy)
+        {
+            settingsPanel.SetActive(false);
+            return;
+        }
+
+        if ((pauseObject != null && pauseObject.activeSelf) ||
+            pauseObjects.Exists(panel => panel != null && panel.activeSelf))
             Resume();
         else
             Pause();
@@ -40,8 +53,9 @@ public class PauseBehaviour : MonoBehaviour
     {
         foreach (var obj in pauseObjects)
         {
-            if (obj != null && obj.activeSelf)
-                obj.SetActive(false);
+            if (obj == null) continue;
+            if (obj.activeSelf) obj.SetActive(false);
+            GameState.Resume(obj);
         }
     }
 
@@ -50,7 +64,7 @@ public class PauseBehaviour : MonoBehaviour
         if (pauseObject == null || GameState.IsPaused ||
             InformationPointView.BlocksGameplayInput || TesterSettingsPanel.IsOpen) return;
 
-        GameState.Pause();
+        GameState.Pause(this);
         pauseObject.transform.SetAsLastSibling();
         pauseObject.SetActive(true);
     }
@@ -58,11 +72,12 @@ public class PauseBehaviour : MonoBehaviour
     public void Resume()
     {
         CloseOpenObjects();
+        if (settingsPanel != null) settingsPanel.SetActive(false);
 
         if (pauseObject != null && pauseObject.activeSelf)
             pauseObject.SetActive(false);
 
-        GameState.Resume();
+        GameState.Resume(this);
     }
 
     private void OnDisable() => Resume();

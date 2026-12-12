@@ -21667,7 +21667,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1825660822}
-        m_TargetAssemblyTypeName: InformationPointUI, Assembly-CSharp
+        m_TargetAssemblyTypeName: InformationPointView, Assembly-CSharp
         m_MethodName: Close
         m_Mode: 1
         m_Arguments:
@@ -32063,17 +32063,9 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 8405920641709860472, guid: a5c40eabe146c83469302a9d384429a8, type: 3}
-      propertyPath: escObject
-      value: 
-      objectReference: {fileID: 1290577492}
-    - target: {fileID: 8405920641709860472, guid: a5c40eabe146c83469302a9d384429a8, type: 3}
       propertyPath: pauseObject
       value: 
       objectReference: {fileID: 1290577492}
-    - target: {fileID: 8405920641709860472, guid: a5c40eabe146c83469302a9d384429a8, type: 3}
-      propertyPath: settingsPanel
-      value: 
-      objectReference: {fileID: 4822662277723305002}
     - target: {fileID: 8405920641709860472, guid: a5c40eabe146c83469302a9d384429a8, type: 3}
       propertyPath: pauseObjects.Array.size
       value: 1

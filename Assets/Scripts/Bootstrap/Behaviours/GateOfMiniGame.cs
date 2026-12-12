@@ -13,6 +13,6 @@ public class GateOfMiniGame : Gate
         }
 
         _miniGamePanel.SetActive(true);
-        GameState.Pause();
+        GameState.Pause(_miniGamePanel);
     }
 }

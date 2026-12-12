@@ -3088,7 +3088,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 5238369829676301113}
-        m_TargetAssemblyTypeName: ChickenGoalUI, Assembly-CSharp
+        m_TargetAssemblyTypeName: ChickenGoalView, Assembly-CSharp
         m_MethodName: ResetSave
         m_Mode: 1
         m_Arguments:
@@ -3998,7 +3998,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 5238369829676301113}
-        m_TargetAssemblyTypeName: ChickenGoalUI, Assembly-CSharp
+        m_TargetAssemblyTypeName: ChickenGoalView, Assembly-CSharp
         m_MethodName: ResumeGame
         m_Mode: 1
         m_Arguments:

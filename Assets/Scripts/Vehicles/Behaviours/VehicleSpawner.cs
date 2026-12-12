@@ -55,7 +55,7 @@ public class VehicleSpawner : MonoBehaviour
 
     private void Update()
     {
-        if (InformationPointView.BlocksGameplayInput)
+        if (GameState.IsPaused || InformationPointView.BlocksGameplayInput)
             return;
 
         if (_vehicleObject == null || _vehiclePlayerObject == null)

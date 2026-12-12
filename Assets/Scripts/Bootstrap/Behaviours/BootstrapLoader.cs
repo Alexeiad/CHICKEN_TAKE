@@ -10,6 +10,7 @@ public class BootstrapLoader : MonoBehaviour
 
     private void Awake()
     {
+        GameState.ForceResume();
         Time.timeScale = 1f;
     }
 
