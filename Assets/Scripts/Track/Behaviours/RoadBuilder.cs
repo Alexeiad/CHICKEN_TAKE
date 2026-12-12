@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Splines;
@@ -9,64 +10,81 @@ using UnityEditor;
 #endif
 
 // Строит меш дороги вдоль сплайна из SplineContainer (на этом же объекте или в поле Container).
-//  - полотно дороги (материал 0 по умолчанию, либо префаб выбранного участка)
-//  - если дорога выше земли: насыпь с откосами до террейна (материал откоса)
-//  - если слишком высоко или над другой дорогой: мост с плитой, барьерами и опорами (материал бетона)
-//  - поддерживает участки по узлам сплайна (startKnot .. endKnot) + участок по умолчанию
-//  - единый нахлёст seamOverlap убирает щели между любыми участками и между списком и «По умолчанию»
+//
+// Генерация кусочков:
+//  - defaultPrefab ВСЕГДА заполняет всю длину региона (плиткой).
+//  - defaultLength — длина одной плитки default (0 = из стыковочных кубов).
+//  - Специальные кусочки из списка региона ВСТАВЛЯЮТСЯ поверх default.
+//  - Count = сколько одиночных экземпляров поставить (1 = один кусок, 2 = два и т.д.).
+//  - consecutive = true → специальные идут пачкой друг за другом;
+//    consecutive = false → каждый экземпляр разбрасывается случайно по региону (Seed).
+//  - Filler больше почти не нужен (оставлен для совместимости).
+//
+// Стыки (как пазл) + высота:
+//  - В префабе объект Joints с двумя кубами (можно вложенными глубже).
+//  - Кубы ищутся рекурсивно, сортируются по Z: первый = начало, последний = конец.
+//  - Верхние грани кубов соседних кусочков ставятся на jointTop — стык не ломается.
+//  - jointHeight > 0 → единый масштаб высоты для ВСЕХ кусочков
+//    (применяется от верхней грани куба вниз, стык остаётся на месте).
+//  - jointHeight = 0 → высота как в префабе.
+//  - Ширина кубов масштабируется до roadWidth.
+//
+// Остальное:
+//  - если дорога выше земли: насыпь с откосами до террейна
+//  - если слишком высоко или над другой дорогой: мост с плитой, барьерами и опорами
 [ExecuteAlways]
 [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
 public class RoadBuilder : MonoBehaviour
 {
     [System.Serializable]
-    public class RoadSection
+    public class RoadPiece
     {
-        public string name = "Biome";
-
-        [Header("Узлы сплайна")]
-        [Min(0)] public int startKnot = 0;
-        [Tooltip("-1 = до конца сплайна")]
-        public int endKnot = -1;
-
-        [Header("Префаб участка (берёт Mesh и Materials из префаба)")]
         public GameObject prefab;
+        [Tooltip("Сколько одиночных экземпляров поставить в регионе. 1 = один кусок, 2 = два и т.д. (не растягивается)")]
+        [Min(1)] public int count = 1;
+        [Tooltip("Длина кусочка вдоль дороги, м. 0 = расстояние между внешними гранями стыковочных кубов")]
+        [Min(0f)] public float length = 0f;
+        [Tooltip("Устаревшее. DefaultPrefab теперь всегда заполняет всё. Filler можно не использовать.")]
+        public bool filler = false;
+    }
 
-        [Header("Ширина и длина кусочка")]
-        [Tooltip("0 = брать общую Road Width")]
-        [Min(0f)] public float roadWidth = 0f;
-        [Tooltip("Подгонять ширину префаба под ширину дороги")]
-        public bool fitToRoadWidth = true;
-        [Tooltip("Длина одного кусочка префаба вдоль дороги, м. 0 = брать длину меша префаба по Z")]
-        [Min(0f)] public float pieceLength = 0f;
-        [Tooltip("Деление каждого кусочка вдоль Z для плавного изгиба по сплайну")]
-        [Range(2, 64)] public int bendSegments = 16;
-
-        [Header("Высота и смещение по вертикали")]
-        [Tooltip("Масштаб по высоте (Y)")]
-        [Min(0.01f)] public float heightScale = 1f;
-        [Tooltip("Смещение по вертикали (Y), м")]
-        public float heightOffset = 0f;
+    [System.Serializable]
+    public class RoadRegion
+    {
+        public string name = "Регион";
+        [Tooltip("Если true — кусочки идут в порядке списка (друг за другом). Если false — случайный разброс (Фишер–Йейтс)")]
+        public bool consecutive = false;
+        public List<RoadPiece> pieces = new List<RoadPiece>();
     }
 
     public SplineContainer container;
 
-    [Header("Участок по умолчанию")]
+    [Header("Регионы (делят дорогу на равные части по порядку)")]
+    public List<RoadRegion> regions = new List<RoadRegion>();
+    [Tooltip("Префаб-заполнитель. Им плитками закрывается вся длина региона")]
     public GameObject defaultPrefab;
-    public bool defaultFitToRoadWidth = true;
-    [Min(0f)] public float defaultPieceLength = 0f;
-    [Range(2, 64)] public int defaultBendSegments = 16;
-    [Min(0.01f)] public float defaultHeightScale = 1f;
-    public float defaultHeightOffset = 0f;
+    [Tooltip("Длина одного default-кусочка, м. 0 = взять из стыковочных кубов префаба")]
+    [Min(0f)] public float defaultLength = 0f;
+    [Tooltip("Сид случайной раскладки. Тот же сид = та же дорога")]
+    public int seed = 12345;
+    [Tooltip("Деление каждого кусочка вдоль Z для плавного изгиба по сплайну")]
+    [Range(2, 64)] public int bendSegments = 16;
 
-    [Header("Участки по узлам сплайна")]
-    public List<RoadSection> sections = new List<RoadSection>();
+    [Header("Стыки")]
+    [Tooltip("Имя вложенного объекта в префабе, внутри которого лежат 2 стыковочных куба")]
+    public string jointsChildName = "Joints";
+    [Tooltip("Где верх стыковочного куба относительно линии сплайна, м")]
+    public float jointTop = 0f;
+    [Tooltip("Целевая высота стыка (от низа до верха куба), м. 0 = не масштабировать высоту. " +
+             "Одинаковый масштаб для всех кусочков. Стык (верх кубов) не сдвигается.")]
+    [Min(0f)] public float jointHeight = 0f;
 
     [Header("Дорога")]
     [Min(4f)] public float roadWidth = 14f;
     [Min(0.5f)] public float sectionStep = 2.5f;
-    [Tooltip("Длина одного повтора текстуры асфальта вдоль дороги, м")]
+    [Tooltip("Длина одного повтора текстуры асфальта вдоль дороги, м (для простого асфальта)")]
     [Min(0.1f)] public float roadTileLength = 1f;
-    [Tooltip("Единый нахлёст для всех швов (между кусочками и между участками/по умолчанию), м")]
+    [Tooltip("Нахлёст на каждом шве между кусочками, м")]
     [Min(0f)] public float seamOverlap = 0.05f;
 
     [Header("Виражи (наклон в поворотах)")]
@@ -130,9 +148,6 @@ public class RoadBuilder : MonoBehaviour
     public bool autoRebuild = true;
     public bool addMeshCollider = true;
 
-    [HideInInspector] public int selectedSectionIndex = -1;
-    [HideInInspector] public float selectedRoadDistance = 0f;
-
     Mesh _mesh;
     bool _dirty;
     Terrain _terr;
@@ -140,8 +155,7 @@ public class RoadBuilder : MonoBehaviour
     int _m;
     Vector3[] _pos, _fwd, _right, _rightH, _up, _edgeL, _edgeR;
     float[] _s;
-    float[] _knotDists;
-    int _knotCount;
+    float[] _regionS;
     bool _closed;
     float _total;
 
@@ -151,6 +165,7 @@ public class RoadBuilder : MonoBehaviour
     readonly List<List<int>> _subTris = new List<List<int>>();
     readonly List<Material> _subMats = new List<Material>();
     readonly Dictionary<Material, int> _matToSub = new Dictionary<Material, int>();
+    readonly List<Vector2Int> _customNormalRanges = new List<Vector2Int>();
 
     class SrcMeshData
     {
@@ -158,11 +173,36 @@ public class RoadBuilder : MonoBehaviour
         public Vector3[] n;
         public Vector2[] uv;
         public int[][] tris;
-        public Bounds bounds;
         public int segments;
     }
 
+    // Данные префаба кусочка: меш и полосы стыка (в локальных координатах меша)
+    class PieceInfo
+    {
+        public Mesh mesh;
+        public Material[] mats;
+        public bool hasJoints;
+        public float zStart, zEnd;          // внешние грани кубов вдоль Z
+        public float sBot, sTop, sW;        // куб начала: низ, верх, ширина
+        public float eBot, eTop, eW;        // куб конца: низ, верх, ширина
+        public float naturalLen;            // длина в метрах с учётом масштаба префаба
+    }
+
+    struct Slot
+    {
+        public PieceInfo info;
+        public float len;
+    }
+
+    struct Placed
+    {
+        public PieceInfo info;
+        public float s0, s1;
+    }
+
     readonly Dictionary<Mesh, SrcMeshData> _srcCache = new Dictionary<Mesh, SrcMeshData>();
+    readonly Dictionary<GameObject, PieceInfo> _infos = new Dictionary<GameObject, PieceInfo>();
+    readonly List<Placed> _placed = new List<Placed>();
 
     // ------------------------------------------------------------------ жизненный цикл
 
@@ -264,67 +304,437 @@ public class RoadBuilder : MonoBehaviour
         return e;
     }
 
-    // ------------------------------------------------------------------ участки по узлам
+    // ------------------------------------------------------------------ префабы и стыковочные кубы
 
-    float[] GetKnotDistances(Spline spline, float total)
+    static Transform FindDeep(Transform t, string name)
     {
-        int kc = spline.Count;
-        var kd = new float[kc + 1];
-        kd[0] = 0f;
-        if (kc <= 1)
+        if (string.IsNullOrEmpty(name))
+            return null;
+        foreach (Transform c in t)
         {
-            kd[kc] = total;
-            return kd;
+            if (c.name == name)
+                return c;
+            Transform r = FindDeep(c, name);
+            if (r != null)
+                return r;
         }
-
-        int segs = spline.Closed ? kc : kc - 1;
-        const int steps = 24;
-        float acc = 0f;
-        Vector3 prev = transform.TransformPoint((Vector3)spline[0].Position);
-
-        for (int k = 0; k < segs; k++)
-        {
-            kd[k] = acc;
-            var curve = spline.GetCurve(k);
-            for (int s = 1; s <= steps; s++)
-            {
-                Vector3 cur = transform.TransformPoint((Vector3)CurveUtility.EvaluatePosition(curve, (float)s / steps));
-                acc += Vector3.Distance(prev, cur);
-                prev = cur;
-            }
-        }
-        kd[kc] = acc > 0.01f ? acc : total;
-        if (!spline.Closed)
-            kd[kc - 1] = kd[kc];
-        return kd;
+        return null;
     }
 
-    int SectionIndexAt(float dist, float[] knotDists, int knotCount, bool closed)
+    // Границы куба + высота верхней грани (по нормали вверх) в локальных координатах основного меша.
+    // Возвращает bounds и отдельно y верхней плоскости (туда, куда смотрит нормаль +Y куба).
+    static void CubeJointData(Transform cube, Matrix4x4 worldToMesh,
+                              out Bounds bounds, out float topY, out float botY, out float widthX)
     {
-        int hit = -1;
-        int maxIdx = closed ? knotCount : Mathf.Max(0, knotCount - 1);
-        for (int i = 0; i < sections.Count; i++)
-        {
-            RoadSection sec = sections[i];
-            if (sec == null)
-                continue;
-            int a = Mathf.Clamp(sec.startKnot, 0, maxIdx);
-            int b = sec.endKnot < 0 ? maxIdx : Mathf.Clamp(sec.endKnot, 0, maxIdx);
-            float sa = knotDists[a];
-            float sb = knotDists[b];
+        var cmf = cube.GetComponent<MeshFilter>();
+        Bounds lb = (cmf != null && cmf.sharedMesh != null)
+            ? cmf.sharedMesh.bounds
+            : new Bounds(Vector3.zero, Vector3.one);
 
-            if (sb >= sa)
+        Matrix4x4 m = worldToMesh * cube.localToWorldMatrix;
+
+        // 8 углов куба в пространстве меша
+        Vector3 mn = Vector3.positiveInfinity, mx = Vector3.negativeInfinity;
+        for (int i = 0; i < 8; i++)
+        {
+            Vector3 sign = new Vector3((i & 1) == 0 ? -1f : 1f, (i & 2) == 0 ? -1f : 1f, (i & 4) == 0 ? -1f : 1f);
+            Vector3 p = m.MultiplyPoint3x4(lb.center + Vector3.Scale(lb.extents, sign));
+            mn = Vector3.Min(mn, p);
+            mx = Vector3.Max(mx, p);
+        }
+        bounds = new Bounds();
+        bounds.SetMinMax(mn, mx);
+
+        // Верхняя и нижняя плоскости — это maxY и minY bounds.
+        // Это и есть «верхняя нормаль» и «нижняя нормаль» куба:
+        // грань, чья нормаль смотрит вверх/вниз.
+        topY = mx.y;
+        botY = mn.y;
+        widthX = mx.x - mn.x;
+    }
+
+    PieceInfo ExtractPiece(GameObject prefab)
+    {
+        if (prefab == null)
+            return null;
+
+        // 1. Собираем ВСЕ MeshFilter в префабе (включая вложенные на любую глубину)
+        var allFilters = prefab.GetComponentsInChildren<MeshFilter>(true);
+        if (allFilters == null || allFilters.Length == 0)
+        {
+            Debug.LogWarning($"RoadBuilder: в префабе «{prefab.name}» нет ни одного MeshFilter.", this);
+            return null;
+        }
+
+        Transform joints = FindDeep(prefab.transform, jointsChildName);
+
+        // 2. Главный меш = самый крупный MeshFilter, который НЕ лежит внутри Joints.
+        //    Если Joints нет или все меши внутри — берём просто самый крупный.
+        MeshFilter mf = null;
+        float bestVol = -1f;
+        foreach (var f in allFilters)
+        {
+            if (f == null || f.sharedMesh == null)
+                continue;
+            bool underJoints = joints != null && (f.transform == joints || f.transform.IsChildOf(joints));
+            if (underJoints)
+                continue;
+
+            Bounds b = f.sharedMesh.bounds;
+            // Учитываем lossyScale, чтобы сравнивать реальный размер
+            Vector3 s = f.transform.lossyScale;
+            float vol = Mathf.Abs(b.size.x * s.x) * Mathf.Abs(b.size.y * s.y) * Mathf.Abs(b.size.z * s.z);
+            if (vol > bestVol)
             {
-                if (dist >= sa - 1e-3f && dist <= sb + 1e-3f)
-                    hit = i;
-            }
-            else if (closed)
-            {
-                if (dist >= sa - 1e-3f || dist <= sb + 1e-3f)
-                    hit = i;
+                bestVol = vol;
+                mf = f;
             }
         }
-        return hit;
+
+        // Fallback: если все меши оказались под Joints (или Joints нет, но фильтр пустой) — самый крупный любой
+        if (mf == null)
+        {
+            bestVol = -1f;
+            foreach (var f in allFilters)
+            {
+                if (f == null || f.sharedMesh == null)
+                    continue;
+                Bounds b = f.sharedMesh.bounds;
+                Vector3 s = f.transform.lossyScale;
+                float vol = Mathf.Abs(b.size.x * s.x) * Mathf.Abs(b.size.y * s.y) * Mathf.Abs(b.size.z * s.z);
+                if (vol > bestVol)
+                {
+                    bestVol = vol;
+                    mf = f;
+                }
+            }
+        }
+
+        if (mf == null || mf.sharedMesh == null)
+        {
+            Debug.LogWarning($"RoadBuilder: в префабе «{prefab.name}» не удалось выбрать основной меш.", this);
+            return null;
+        }
+
+        Mesh mesh = mf.sharedMesh;
+        Bounds mb = mesh.bounds;
+        var info = new PieceInfo { mesh = mesh };
+        var mr = mf.GetComponent<MeshRenderer>();
+        if (mr != null)
+            info.mats = mr.sharedMaterials;
+
+        // Данные стыков по умолчанию — bounds основного меша
+        float sBot = mb.min.y, sTop = mb.max.y, sW = mb.size.x;
+        float eBot = mb.min.y, eTop = mb.max.y, eW = mb.size.x;
+        float z0 = mb.min.z, z1 = mb.max.z;
+
+        Matrix4x4 toMesh = mf.transform.worldToLocalMatrix;
+        var cubeList = new List<(Bounds b, float top, float bot, float w, float z)>();
+
+        // 3. Кубы стыков
+        if (joints != null)
+        {
+            // Сначала всё, что имеет MeshFilter / Collider под Joints
+            foreach (Transform c in joints.GetComponentsInChildren<Transform>(true))
+            {
+                if (c == joints) continue;
+                bool isCube = c.GetComponent<MeshFilter>() != null
+                           || c.GetComponent<BoxCollider>() != null
+                           || c.GetComponent<MeshCollider>() != null;
+                if (!isCube) continue;
+
+                CubeJointData(c, toMesh, out Bounds cb, out float topY, out float botY, out float wX);
+                cubeList.Add((cb, topY, botY, wX, cb.center.z));
+            }
+
+            // Если не нашли — любые прямые дети Joints
+            if (cubeList.Count < 2)
+            {
+                cubeList.Clear();
+                foreach (Transform c in joints)
+                {
+                    CubeJointData(c, toMesh, out Bounds cb, out float topY, out float botY, out float wX);
+                    cubeList.Add((cb, topY, botY, wX, cb.center.z));
+                }
+            }
+        }
+
+        // 4. Если Joints не дал 2 куба — пробуем взять два самых маленьких меша по краям (по Z)
+        if (cubeList.Count < 2)
+        {
+            cubeList.Clear();
+            var smalls = new List<(MeshFilter f, float vol, float z)>();
+            foreach (var f in allFilters)
+            {
+                if (f == null || f.sharedMesh == null || f == mf)
+                    continue;
+                Bounds b = f.sharedMesh.bounds;
+                Vector3 s = f.transform.lossyScale;
+                float vol = Mathf.Abs(b.size.x * s.x) * Mathf.Abs(b.size.y * s.y) * Mathf.Abs(b.size.z * s.z);
+                // Переводим центр в пространство основного меша
+                Vector3 centerInMain = toMesh.MultiplyPoint3x4(f.transform.TransformPoint(b.center));
+                smalls.Add((f, vol, centerInMain.z));
+            }
+            // Берём два с наименьшим объёмом
+            smalls.Sort((a, b) => a.vol.CompareTo(b.vol));
+            int take = Mathf.Min(2, smalls.Count);
+            for (int i = 0; i < take; i++)
+            {
+                CubeJointData(smalls[i].f.transform, toMesh, out Bounds cb, out float topY, out float botY, out float wX);
+                cubeList.Add((cb, topY, botY, wX, cb.center.z));
+            }
+        }
+
+        if (cubeList.Count >= 2)
+        {
+            // Сортируем по Z: первый = стартовый куб, последний = конечный
+            cubeList.Sort((x, y) => x.z.CompareTo(y.z));
+            var start = cubeList[0];
+            var end = cubeList[cubeList.Count - 1];
+
+            z0 = start.b.min.z;
+            z1 = end.b.max.z;
+
+            // Верхние плоскости (нормаль вверх) — по ним стыкуются соседние кусочки
+            sTop = start.top;
+            sBot = start.bot;
+            sW = start.w;
+            eTop = end.top;
+            eBot = end.bot;
+            eW = end.w;
+
+            info.hasJoints = true;
+        }
+        else
+        {
+            Debug.LogWarning($"RoadBuilder: в префабе «{prefab.name}» не найдены 2 стыковочных куба " +
+                             $"(Joints=«{jointsChildName}»). Стык по границам основного меша.", this);
+        }
+
+        info.zStart = z0;
+        info.zEnd = z1;
+        if (info.zEnd - info.zStart < 1e-3f)
+        {
+            info.zStart = mb.min.z;
+            info.zEnd = mb.max.z;
+        }
+
+        info.sBot = sBot; info.sTop = sTop; info.sW = sW;
+        info.eBot = eBot; info.eTop = eTop; info.eW = eW;
+        info.naturalLen = (info.zEnd - info.zStart) * Mathf.Abs(mf.transform.lossyScale.z);
+        return info;
+    }
+
+    bool TryInfo(GameObject prefab, out PieceInfo info)
+    {
+        info = null;
+        if (prefab == null)
+            return false;
+        if (!_infos.TryGetValue(prefab, out info))
+        {
+            info = ExtractPiece(prefab);
+            _infos[prefab] = info;
+        }
+        return info != null;
+    }
+
+    float AutoJointHeight()
+    {
+        foreach (var reg in regions)
+        {
+            if (reg == null)
+                continue;
+            foreach (var p in reg.pieces)
+                if (p != null && TryInfo(p.prefab, out PieceInfo pi) && pi.hasJoints && pi.sTop - pi.sBot > 1e-3f)
+                    return pi.sTop - pi.sBot;
+        }
+        if (TryInfo(defaultPrefab, out PieceInfo di) && di.hasJoints && di.sTop - di.sBot > 1e-3f)
+            return di.sTop - di.sBot;
+        return 0.3f;
+    }
+
+    // ------------------------------------------------------------------ раскладка региона
+
+    // Заполняет _placed кусочками региона [r0, r1].
+    // Логика:
+    //  1. Вся длина региона ВСЕГДА заполняется defaultPrefab (плиткой).
+    //  2. Специальные кусочки (не filler) вставляются поверх: Count = сколько экземпляров.
+    //     Count=1 → один одинокий кусок, Count=2 → два и т.д.
+    //  3. consecutive=true → специальные идут пачкой друг за другом;
+    //     consecutive=false → каждый экземпляр разбрасывается случайно по региону.
+    //  4. Filler в списке теперь почти не нужен — default всегда база.
+    bool PlanRegion(RoadRegion reg, int regIdx, float r0, float r1)
+    {
+        _placed.Clear();
+        float regLen = r1 - r0;
+        if (regLen < 0.1f)
+            return false;
+
+        var rng = new System.Random(unchecked(seed * 31 + regIdx * 7919));
+
+        // --- 1. Собираем специальные кусочки (не filler)
+        var specials = new List<Slot>();
+        if (reg != null)
+        {
+            foreach (RoadPiece p in reg.pieces)
+            {
+                if (p == null || p.filler || !TryInfo(p.prefab, out PieceInfo info))
+                    continue;
+                float len = p.length > 0.05f ? p.length : info.naturalLen;
+                if (len < 0.05f)
+                    continue;
+                for (int k = 0; k < p.count; k++)
+                    specials.Add(new Slot { info = info, len = len });
+            }
+        }
+
+        // --- 2. Базовый default (всегда заполняет всё)
+        PieceInfo defInfo = null;
+        float defLen = 0f;
+        if (TryInfo(defaultPrefab, out defInfo))
+        {
+            // defaultLength > 0 перекрывает длину из стыков, как Length у кусочков в списке
+            defLen = defaultLength > 0.05f ? defaultLength : defInfo.naturalLen;
+        }
+
+        // Если нет ни default, ни specials — регион будет простым асфальтом
+        if (defInfo == null && specials.Count == 0)
+            return false;
+
+        // --- 3. Размещаем специальные
+        // Список занятых интервалов [start, end] внутри региона (относительно 0..regLen)
+        var occupied = new List<Vector2>(); // x=localStart, y=localEnd
+
+        bool consecutive = reg != null && reg.consecutive;
+
+        if (specials.Count > 0)
+        {
+            if (consecutive)
+            {
+                // Пачка друг за другом. Случайная позиция пачки внутри региона.
+                float packLen = 0f;
+                foreach (var sl in specials) packLen += sl.len;
+                packLen = Mathf.Min(packLen, regLen * 0.98f);
+
+                float packStart = 0f;
+                if (packLen < regLen - 0.1f)
+                    packStart = (float)(rng.NextDouble() * (regLen - packLen));
+
+                float cur = packStart;
+                float scale = packLen / Mathf.Max(1e-4f, specials.Sum(s => s.len));
+                foreach (var sl in specials)
+                {
+                    float L = sl.len * scale;
+                    float a = cur;
+                    float b = cur + L;
+                    occupied.Add(new Vector2(a, b));
+                    _placed.Add(new Placed { info = sl.info, s0 = r0 + a, s1 = r0 + b });
+                    cur = b;
+                }
+            }
+            else
+            {
+                // Разброс: каждый экземпляр независимо, стараемся не пересекаться
+                // Сначала перемешаем порядок
+                for (int i = specials.Count - 1; i > 0; i--)
+                {
+                    int j = rng.Next(i + 1);
+                    var tmp = specials[i];
+                    specials[i] = specials[j];
+                    specials[j] = tmp;
+                }
+
+                foreach (var sl in specials)
+                {
+                    float L = Mathf.Min(sl.len, regLen * 0.9f);
+                    // Пробуем найти свободное место (несколько попыток)
+                    bool placed = false;
+                    for (int attempt = 0; attempt < 40; attempt++)
+                    {
+                        float a = (float)(rng.NextDouble() * (regLen - L));
+                        float b = a + L;
+                        bool overlap = false;
+                        foreach (var o in occupied)
+                        {
+                            if (a < o.y && b > o.x) { overlap = true; break; }
+                        }
+                        if (!overlap)
+                        {
+                            occupied.Add(new Vector2(a, b));
+                            _placed.Add(new Placed { info = sl.info, s0 = r0 + a, s1 = r0 + b });
+                            placed = true;
+                            break;
+                        }
+                    }
+                    // Если не нашли — всё равно ставим в случайное место (перекроет)
+                    if (!placed)
+                    {
+                        float a = (float)(rng.NextDouble() * (regLen - L));
+                        occupied.Add(new Vector2(a, a + L));
+                        _placed.Add(new Placed { info = sl.info, s0 = r0 + a, s1 = r0 + a + L });
+                    }
+                }
+            }
+        }
+
+        // --- 4. Заполняем ВСЕ оставшиеся дыры default-кусочками
+        if (defInfo != null && defLen > 0.05f)
+        {
+            // Сортируем занятые интервалы
+            occupied.Sort((a, b) => a.x.CompareTo(b.x));
+
+            float cursor = 0f;
+            for (int i = 0; i <= occupied.Count; i++)
+            {
+                float gapStart = cursor;
+                float gapEnd = (i < occupied.Count) ? occupied[i].x : regLen;
+
+                if (gapEnd - gapStart > 0.05f)
+                {
+                    // Нарезаем default-плитки в этот gap
+                    float pos = gapStart;
+                    while (pos < gapEnd - 0.01f)
+                    {
+                        float remain = gapEnd - pos;
+                        float L = Mathf.Min(defLen, remain);
+                        // последний кусок в gap растягиваем до конца, чтобы не было дыр
+                        if (remain < defLen * 1.5f)
+                            L = remain;
+
+                        _placed.Add(new Placed
+                        {
+                            info = defInfo,
+                            s0 = r0 + pos,
+                            s1 = r0 + pos + L
+                        });
+                        pos += L;
+                    }
+                }
+
+                if (i < occupied.Count)
+                    cursor = occupied[i].y;
+            }
+        }
+
+        // Сортируем все placed по s0 (чтобы идти по порядку)
+        _placed.Sort((a, b) => a.s0.CompareTo(b.s0));
+
+        return _placed.Count > 0;
+    }
+
+    int IndexAtS(float s, bool ceil)
+    {
+        int lo = 0, hi = _m - 1;
+        if (s <= _s[0]) return 0;
+        if (s >= _s[hi]) return hi;
+        while (hi - lo > 1)
+        {
+            int mid = (lo + hi) >> 1;
+            if (_s[mid] <= s) lo = mid;
+            else hi = mid;
+        }
+        if (!ceil) return lo;
+        return _s[lo] >= s - 1e-4f ? lo : hi;
     }
 
     List<int> TriList(Material mat)
@@ -351,27 +761,6 @@ public class RoadBuilder : MonoBehaviour
         return _subTris[idx];
     }
 
-    static bool ExtractPrefab(GameObject prefab, out Mesh mesh, out Material[] mats, out Vector3 localScale)
-    {
-        mesh = null;
-        mats = null;
-        localScale = Vector3.one;
-        if (prefab == null)
-            return false;
-
-        var mf = prefab.GetComponentInChildren<MeshFilter>();
-        if (mf == null || mf.sharedMesh == null)
-            return false;
-
-        mesh = mf.sharedMesh;
-        var mr = mf.GetComponent<MeshRenderer>();
-        if (mr != null)
-            mats = mr.sharedMaterials;
-
-        localScale = mf.transform.lossyScale;
-        return true;
-    }
-
     // ------------------------------------------------------------------ сборка
 
     [ContextMenu("Rebuild Road")]
@@ -392,7 +781,6 @@ public class RoadBuilder : MonoBehaviour
             return;
         bool closed = spline.Closed;
         _closed = closed;
-        _knotCount = spline.Count;
 
         int N = Mathf.Clamp(Mathf.CeilToInt(length / sectionStep), 8, 20000);
         int M = N + 1;
@@ -416,11 +804,6 @@ public class RoadBuilder : MonoBehaviour
         }
         _total = _s[M - 1];
         float avgStep = _total / (M - 1);
-
-        _knotDists = GetKnotDistances(spline, _total);
-        var secIdxAt = new int[M];
-        for (int i = 0; i < M; i++)
-            secIdxAt[i] = SectionIndexAt(_s[i], _knotDists, _knotCount, closed);
 
         for (int i = 0; i < M; i++)
         {
@@ -492,20 +875,15 @@ public class RoadBuilder : MonoBehaviour
             bank = smoothed;
         }
 
-        var widthAt = new float[M];
         for (int i = 0; i < M; i++)
         {
-            RoadSection sc = secIdxAt[i] >= 0 ? sections[secIdxAt[i]] : null;
-            float w = (sc != null && sc.roadWidth > 0.1f) ? sc.roadWidth : roadWidth;
-            widthAt[i] = w;
-
             float phi = bank[i] * Mathf.Deg2Rad;
             Vector3 upB = _up[i] * Mathf.Cos(phi) + _rightH[i] * Mathf.Sin(phi);
             Vector3 rB = Vector3.Cross(upB, _fwd[i]).normalized;
             _right[i] = rB;
             _up[i] = Vector3.Cross(_fwd[i], rB).normalized;
-            _edgeL[i] = _pos[i] - rB * (w * 0.5f);
-            _edgeR[i] = _pos[i] + rB * (w * 0.5f);
+            _edgeL[i] = _pos[i] - rB * (roadWidth * 0.5f);
+            _edgeR[i] = _pos[i] + rB * (roadWidth * 0.5f);
         }
 
         // ---- высота дороги над землёй
@@ -611,76 +989,70 @@ public class RoadBuilder : MonoBehaviour
         _subTris.Clear();
         _subMats.Clear();
         _matToSub.Clear();
+        _customNormalRanges.Clear();
+        _infos.Clear();
 
         List<int> triRoadDefault = TriList(roadMaterial);
         List<int> triConc = TriList(concreteMaterial);
         List<int> triSlope = TriList(slopeMaterial);
 
-        var segStarts = new List<int>();
-        var segEnds = new List<int>();
-        int cur = 0;
-        for (int i = 1; i < M; i++)
+        // Единый масштаб высоты для всех кусочков.
+        // jointHeight = 0 → не трогаем высоту (sy = 1).
+        // Иначе sy = jointHeight / высота_стыка_из_первого_префаба.
+        // Масштаб применяется ОТ верхней грани куба вниз — стык не едет.
+        float globalSy = 1f;
+        if (jointHeight > 0.001f)
         {
-            if (secIdxAt[i] != secIdxAt[cur])
-            {
-                segStarts.Add(cur);
-                segEnds.Add(i);
-                cur = i;
-            }
+            float refH = AutoJointHeight();
+            if (refH > 0.001f)
+                globalSy = jointHeight / refH;
         }
-        segStarts.Add(cur);
-        segEnds.Add(M - 1);
 
-        float slopeUv = 1f / slopeTile;
-        float concUv = 1f / concreteTile;
-        bool hasCustomNormals = false;
+        // ---- регионы
+        int regN = Mathf.Max(1, regions.Count);
+        _regionS = new float[regN + 1];
+        for (int r = 0; r <= regN; r++)
+            _regionS[r] = _total * r / regN;
 
-        for (int segIdx = 0; segIdx < segStarts.Count; segIdx++)
+        for (int r = 0; r < regN; r++)
         {
-            int a = segStarts[segIdx];
-            int b = segEnds[segIdx];
-            if (b <= a)
-                continue;
+            float r0 = _regionS[r], r1 = _regionS[r + 1];
+            RoadRegion reg = r < regions.Count ? regions[r] : null;
 
-            int sIdx = secIdxAt[a];
-            RoadSection sc = sIdx >= 0 ? sections[sIdx] : null;
-            bool hasPrev = segIdx > 0;
-            bool hasNext = segIdx < segStarts.Count - 1;
-
-            GameObject activePrefab = sc != null ? sc.prefab : defaultPrefab;
-            if (activePrefab != null &&
-                ExtractPrefab(activePrefab, out Mesh pMesh, out Material[] pMats, out Vector3 pScale))
+            if (PlanRegion(reg, r, r0, r1))
             {
-                bool fitW = sc != null ? sc.fitToRoadWidth : defaultFitToRoadWidth;
-                float pLen = sc != null ? sc.pieceLength : defaultPieceLength;
-                int bSegs = sc != null ? sc.bendSegments : defaultBendSegments;
-                float hSc = sc != null ? sc.heightScale : defaultHeightScale;
-                float hOff = sc != null ? sc.heightOffset : defaultHeightOffset;
-                float wSec = sc != null && sc.roadWidth > 0.1f ? sc.roadWidth : roadWidth;
-
-                BendPrefabSegment(pMesh, pMats, pScale, a, b, hasPrev, hasNext, roadMaterial,
-                                  wSec, fitW, pLen, seamOverlap, bSegs, hSc, hOff);
-                hasCustomNormals = true;
+                for (int k = 0; k < _placed.Count; k++)
+                {
+                    Placed pl = _placed[k];
+                    bool atRoadStart = !closed && pl.s0 <= 1e-3f;
+                    bool atRoadEnd = !closed && pl.s1 >= _total - 1e-3f;
+                    float p0 = pl.s0 - (atRoadStart ? 0f : seamOverlap * 0.5f);
+                    float p1 = pl.s1 + (atRoadEnd ? 0f : seamOverlap * 0.5f);
+                    BendPiece(pl.info, p0, p1, globalSy);
+                }
             }
             else
             {
+                // простой асфальт на весь регион
+                int a = IndexAtS(r0, false);
+                int b = IndexAtS(r1, true);
+                if (b <= a)
+                    continue;
                 float segLen = Mathf.Max(0.01f, _s[b] - _s[a]);
                 float vTile = closed ? Mathf.Max(1f, Mathf.Round(segLen / roadTileLength)) : segLen / roadTileLength;
-                float vScaleRoad = vTile / segLen;
-                float hOff = sc != null ? sc.heightOffset : defaultHeightOffset;
-                float hScale = sc != null ? Mathf.Max(0.01f, sc.heightScale) : Mathf.Max(0.01f, defaultHeightScale);
-                Vector3 vShift = Vector3.up * hOff;
-
+                float vScale = vTile / segLen;
+                float jt = jointTop;
                 Sweep(a, b, triRoadDefault, i =>
                 {
-                    Vector3 mid = _pos[i] + vShift;
-                    float halfW = widthAt[i] * 0.5f;
-                    Vector3 l = mid - _right[i] * halfW;
-                    Vector3 r = mid + _right[i] * halfW;
-                    return new[] { l, r };
-                }, i => 1f / Mathf.Max(1f, widthAt[i]), vScaleRoad * hScale);
+                    Vector3 mid = _pos[i] + _up[i] * jt;
+                    Vector3 half = _right[i] * (roadWidth * 0.5f);
+                    return new[] { mid - half, mid + half };
+                }, 1f / Mathf.Max(1f, roadWidth), vScale);
             }
         }
+
+        float slopeUv = 1f / slopeTile;
+        float concUv = 1f / concreteTile;
 
         // насыпь
         var starts = new List<int>();
@@ -749,15 +1121,15 @@ public class RoadBuilder : MonoBehaviour
         for (int sm = 0; sm < _subTris.Count; sm++)
             _mesh.SetTriangles(_subTris[sm], sm);
 
-        if (hasCustomNormals && _n.Count == _v.Count)
+        // нормали: насыпь/мосты/асфальт пересчитываются, у кусочков — свои из префаба
+        _mesh.RecalculateNormals();
+        if (_customNormalRanges.Count > 0 && _n.Count == _v.Count)
         {
-            for (int i = 0; i < _n.Count; i++)
-                _n[i] = transform.InverseTransformDirection(_n[i]).normalized;
-            _mesh.SetNormals(_n);
-        }
-        else
-        {
-            _mesh.RecalculateNormals();
+            Vector3[] nrm = _mesh.normals;
+            foreach (Vector2Int rg in _customNormalRanges)
+                for (int i = rg.x; i < rg.x + rg.y; i++)
+                    nrm[i] = transform.InverseTransformDirection(_n[i]).normalized;
+            _mesh.normals = nrm;
         }
         _mesh.RecalculateTangents();
         _mesh.RecalculateBounds();
@@ -777,80 +1149,66 @@ public class RoadBuilder : MonoBehaviour
         }
     }
 
-    void BendPrefabSegment(Mesh m, Material[] pMats, Vector3 pScale, int aSeg, int bSeg,
-                           bool hasPrevSeg, bool hasNextSeg, Material fallbackMat,
-                           float targetWidth, bool fitToW, float customPieceLen, float overlapLen,
-                           int bendSegs, float hScale, float yOff)
+    // Изгибает один кусочек по сплайну на отрезке [p0, p1].
+    // Стыковка как пазл + единый масштаб высоты:
+    //  - верхние грани стыковочных кубов соседних кусочков
+    //    всегда на jointTop → стык не ломается;
+    //  - globalSy одинаковый для всех кусочков;
+    //  - масштаб применяется ОТ верхней грани куба вниз
+    //    (верх стоит на месте, «тело» сжимается/растягивается);
+    //  - jointHeight = 0 → globalSy = 1 (высота как в префабе).
+    void BendPiece(PieceInfo pi, float p0, float p1, float globalSy)
     {
-        float meshLenZ = Mathf.Max(1e-4f, m.bounds.size.z);
-        float pieceLen = customPieceLen > 0.05f ? customPieceLen : (meshLenZ * Mathf.Abs(pScale.z));
-        if (pieceLen < 0.05f)
-            return;
-
-        float sStart = _s[aSeg];
-        float sEnd = _s[bSeg];
-        float segLen = sEnd - sStart;
-        if (segLen < 0.1f)
-            return;
-
-        SrcMeshData src = GetSrcMesh(m, Mathf.Max(2, bendSegs));
-        int count = Mathf.Max(1, Mathf.RoundToInt(segLen / pieceLen));
-        float stepLen = segLen / count;
-        float overlap = Mathf.Min(overlapLen, stepLen * 0.45f);
-        float minZ = src.bounds.min.z;
-        float lenZ = Mathf.Max(1e-4f, src.bounds.size.z);
-
-        float meshWidth = Mathf.Max(1e-4f, src.bounds.size.x * Mathf.Abs(pScale.x));
-        float scaleX = fitToW ? (targetWidth / meshWidth) : pScale.x;
-        float scaleY = pScale.y * Mathf.Max(0.01f, hScale);
+        SrcMeshData src = GetSrcMesh(pi.mesh, Mathf.Max(2, bendSegments));
 
         var smTargets = new List<int>[src.tris.Length];
         for (int sm = 0; sm < src.tris.Length; sm++)
         {
-            Material mat = (pMats != null && sm < pMats.Length && pMats[sm] != null)
-                ? pMats[sm]
-                : fallbackMat;
+            Material mat = (pi.mats != null && sm < pi.mats.Length && pi.mats[sm] != null)
+                ? pi.mats[sm]
+                : roadMaterial;
             smTargets[sm] = TriList(mat);
         }
 
-        for (int pIdx = 0; pIdx < count; pIdx++)
+        float lenZ = Mathf.Max(1e-4f, pi.zEnd - pi.zStart);
+        float sz = Mathf.Max(1e-4f, (p1 - p0) / lenZ);
+        float sy = Mathf.Max(1e-4f, globalSy);
+        int baseV = _v.Count;
+
+        for (int j = 0; j < src.v.Length; j++)
         {
-            bool extendStart = (pIdx > 0) || hasPrevSeg;
-            bool extendEnd = (pIdx < count - 1) || hasNextSeg;
+            Vector3 v = src.v[j];
+            float t = (v.z - pi.zStart) / lenZ;
+            float tc = Mathf.Clamp01(t);
+            float dist = p0 + t * (p1 - p0);
 
-            float raw0 = sStart + pIdx * stepLen;
-            float raw1 = sStart + (pIdx + 1) * stepLen;
-            float p0 = raw0 - (extendStart ? overlap * 0.5f : 0f);
-            float p1 = raw1 + (extendEnd ? overlap * 0.5f : 0f);
+            // Верх стыка в начале и в конце куска (плоскость с нормалью вверх)
+            float top = Mathf.Lerp(pi.sTop, pi.eTop, tc);
 
-            int baseV = _v.Count;
+            // 1) сдвигаем так, чтобы верх куба = jointTop
+            // 2) масштабируем относительно этого верха (стык не едет)
+            float y = jointTop + (v.y - top) * sy;
 
-            for (int j = 0; j < src.v.Length; j++)
-            {
-                Vector3 v = src.v[j];
-                float t = Mathf.Clamp01((v.z - minZ) / lenZ);
-                float dist = Mathf.Lerp(p0, p1, t);
+            float w = Mathf.Lerp(pi.sW, pi.eW, tc);
+            float sx = roadWidth / Mathf.Max(1e-4f, w);
 
-                SampleAtS(dist, 0, _m - 1, out Vector3 pos, out Vector3 right, out Vector3 up, out Vector3 fwd);
-                Vector3 worldPt = pos + right * (v.x * scaleX) + up * (v.y * scaleY + yOff);
-                _v.Add(worldPt);
+            SampleAtS(dist, 0, _m - 1, out Vector3 pos, out Vector3 right, out Vector3 up, out Vector3 fwd);
 
-                Vector3 sn = src.n[j];
-                Vector3 wn = (right * (sn.x / Mathf.Max(1e-4f, Mathf.Abs(scaleX)))
-                            + up * (sn.y / Mathf.Max(1e-4f, Mathf.Abs(scaleY)))
-                            + fwd * sn.z).normalized;
-                _n.Add(wn);
+            _v.Add(pos + right * (v.x * sx) + up * y);
 
-                _uv.Add(src.uv != null && j < src.uv.Length ? src.uv[j] : Vector2.zero);
-            }
+            Vector3 sn = src.n[j];
+            _n.Add((right * (sn.x / sx) + up * (sn.y / sy) + fwd * (sn.z / sz)).normalized);
 
-            for (int sm = 0; sm < src.tris.Length; sm++)
-            {
-                int[] t = src.tris[sm];
-                List<int> dst = smTargets[sm];
-                for (int k = 0; k < t.Length; k++)
-                    dst.Add(baseV + t[k]);
-            }
+            _uv.Add(src.uv != null && j < src.uv.Length ? src.uv[j] : Vector2.zero);
+        }
+        _customNormalRanges.Add(new Vector2Int(baseV, src.v.Length));
+
+        for (int sm = 0; sm < src.tris.Length; sm++)
+        {
+            int[] t = src.tris[sm];
+            List<int> dst = smTargets[sm];
+            for (int k = 0; k < t.Length; k++)
+                dst.Add(baseV + t[k]);
         }
     }
 
@@ -967,7 +1325,6 @@ public class RoadBuilder : MonoBehaviour
             n = N.ToArray(),
             uv = UV?.ToArray(),
             tris = tris,
-            bounds = b,
             segments = segments
         };
         _srcCache[m] = d;
@@ -1189,6 +1546,19 @@ public class RoadBuilder : MonoBehaviour
 
     // ------------------------------------------------------------------ команды из меню компонента
 
+    [ContextMenu("New Random Seed")]
+    public void NewRandomSeed()
+    {
+#if UNITY_EDITOR
+        Undo.RecordObject(this, "New Road Seed");
+#endif
+        seed = Random.Range(0, 1000000);
+#if UNITY_EDITOR
+        EditorUtility.SetDirty(this);
+#endif
+        RequestRebuild();
+    }
+
     [ContextMenu("Snap Spline To Terrain")]
     public void SnapSplineToTerrain()
     {
@@ -1384,104 +1754,21 @@ public class RoadBuilder : MonoBehaviour
     [CustomEditor(typeof(RoadBuilder))]
     class RoadBuilderEditor : Editor
     {
-        const float HeightStep = 0.1f;
-
-        void AdjustHeight(RoadBuilder rb, float delta)
-        {
-            Undo.RecordObject(rb, "Adjust Road Height Offset");
-            if (rb.selectedSectionIndex >= 0 && rb.selectedSectionIndex < rb.sections.Count)
-                rb.sections[rb.selectedSectionIndex].heightOffset += delta;
-            else
-                rb.defaultHeightOffset += delta;
-            EditorUtility.SetDirty(rb);
-            rb.RequestRebuild();
-            SceneView.RepaintAll();
-        }
-
-        void ReplaceClickedSpotWithSection(RoadBuilder rb, int targetSectionIdx)
-        {
-            if (rb._knotDists == null || rb._knotDists.Length == 0 || rb._knotCount < 2)
-                return;
-
-            int maxK = rb._closed ? rb._knotCount : Mathf.Max(0, rb._knotCount - 1);
-            int nearestK = 0;
-            float bestD = float.MaxValue;
-            for (int k = 0; k <= maxK && k < rb._knotDists.Length; k++)
-            {
-                float d = Mathf.Abs(rb._knotDists[k] - rb.selectedRoadDistance);
-                if (d < bestD)
-                {
-                    bestD = d;
-                    nearestK = k;
-                }
-            }
-
-            Undo.RecordObject(rb, "Replace Road Section");
-            if (targetSectionIdx < 0)
-            {
-                for (int i = rb.sections.Count - 1; i >= 0; i--)
-                {
-                    var s = rb.sections[i];
-                    int a = Mathf.Clamp(s.startKnot, 0, maxK);
-                    int b = s.endKnot < 0 ? maxK : Mathf.Clamp(s.endKnot, 0, maxK);
-                    if (nearestK >= a && nearestK <= b)
-                        rb.sections.RemoveAt(i);
-                }
-                rb.selectedSectionIndex = -1;
-            }
-            else if (targetSectionIdx < rb.sections.Count)
-            {
-                var template = rb.sections[targetSectionIdx];
-                int endK = Mathf.Min(maxK, nearestK + 1);
-                rb.sections.Add(new RoadSection
-                {
-                    name = template.name,
-                    startKnot = nearestK,
-                    endKnot = endK,
-                    prefab = template.prefab,
-                    roadWidth = template.roadWidth,
-                    fitToRoadWidth = template.fitToRoadWidth,
-                    pieceLength = template.pieceLength,
-                    bendSegments = template.bendSegments,
-                    heightScale = template.heightScale,
-                    heightOffset = template.heightOffset
-                });
-                rb.selectedSectionIndex = rb.sections.Count - 1;
-            }
-
-            EditorUtility.SetDirty(rb);
-            rb.RequestRebuild();
-            SceneView.RepaintAll();
-        }
-
         public override void OnInspectorGUI()
         {
             var rb = (RoadBuilder)target;
 
-            string curName = (rb.selectedSectionIndex >= 0 && rb.selectedSectionIndex < rb.sections.Count)
-                ? $"[{rb.selectedSectionIndex}] {rb.sections[rb.selectedSectionIndex].name}"
-                : "По умолчанию";
-            float curOffset = (rb.selectedSectionIndex >= 0 && rb.selectedSectionIndex < rb.sections.Count)
-                ? rb.sections[rb.selectedSectionIndex].heightOffset
-                : rb.defaultHeightOffset;
-
             EditorGUILayout.HelpBox(
-                $"Выбрано: {curName} | Смещение Y: {curOffset:0.##} м\n" +
-                "Сцена: ЛКМ по участку — выбор и замена | ↑/↓ или зелёная стрелка — смещение по высоте.",
+                $"Регионов: {Mathf.Max(1, rb.regions.Count)} (делят поровну). Сид: {rb.seed}\n" +
+                "defaultPrefab всегда заполняет всю длину. Специальные кусочки (Count) вставляются поверх.\n" +
+                "consecutive = пачкой, иначе разброс. Стык: 2 куба в «Joints» — только по высоте.",
                 MessageType.Info);
 
             EditorGUILayout.BeginHorizontal();
-            if (GUILayout.Button("↑ Выше (+0.1)"))
-                AdjustHeight(rb, HeightStep);
-            if (GUILayout.Button("↓ Ниже (-0.1)"))
-                AdjustHeight(rb, -HeightStep);
-            if (GUILayout.Button("Участок по умолчанию"))
-            {
-                Undo.RecordObject(rb, "Select Default Section");
-                rb.selectedSectionIndex = -1;
-                EditorUtility.SetDirty(rb);
-                SceneView.RepaintAll();
-            }
+            if (GUILayout.Button("Новый случайный сид"))
+                rb.NewRandomSeed();
+            if (GUILayout.Button("Пересобрать"))
+                rb.Rebuild();
             EditorGUILayout.EndHorizontal();
 
             DrawDefaultInspector();
@@ -1490,95 +1777,18 @@ public class RoadBuilder : MonoBehaviour
         void OnSceneGUI()
         {
             var rb = (RoadBuilder)target;
-            if (rb == null || rb._pos == null || rb._pos.Length < 2)
+            if (rb == null || rb._pos == null || rb._regionS == null || rb._m < 2)
                 return;
 
-            Event e = Event.current;
-
-            if (e.type == EventType.KeyDown && (e.keyCode == KeyCode.UpArrow || e.keyCode == KeyCode.DownArrow))
-            {
-                float step = e.shift ? 0.5f : HeightStep;
-                AdjustHeight(rb, e.keyCode == KeyCode.UpArrow ? step : -step);
-                e.Use();
-            }
-
-            if (e.type == EventType.MouseDown && e.button == 0 && !e.alt && !e.shift)
-            {
-                Ray ray = HandleUtility.GUIPointToWorldRay(e.mousePosition);
-                float bestD = float.MaxValue;
-                int bestIdx = -1;
-                float bestDistAlong = rb.selectedRoadDistance;
-                float thresh = Mathf.Max(4f, rb.roadWidth * 0.65f);
-
-                for (int i = 0; i < rb._pos.Length; i++)
-                {
-                    float d = HandleUtility.DistancePointLine(rb._pos[i], ray.origin, ray.origin + ray.direction * 1000f);
-                    if (d < thresh && d < bestD)
-                    {
-                        bestD = d;
-                        bestIdx = i;
-                        bestDistAlong = rb._s[i];
-                    }
-                }
-
-                if (bestIdx >= 0)
-                {
-                    Undo.RecordObject(rb, "Select Road Spot");
-                    rb.selectedRoadDistance = bestDistAlong;
-                    rb.selectedSectionIndex = rb.SectionIndexAt(bestDistAlong, rb._knotDists, rb._knotCount, rb._closed);
-                    EditorUtility.SetDirty(rb);
-                    SceneView.RepaintAll();
-                }
-            }
-
-            float activeOffset = (rb.selectedSectionIndex >= 0 && rb.selectedSectionIndex < rb.sections.Count)
-                ? rb.sections[rb.selectedSectionIndex].heightOffset
-                : rb.defaultHeightOffset;
-
-            rb.SampleAtS(rb.selectedRoadDistance, 0, rb._m - 1, out Vector3 spotPos, out _, out _, out _);
-            Vector3 handlePos = spotPos + Vector3.up * activeOffset;
-
             Handles.color = new Color(1f, 0.78f, 0.1f, 1f);
-            Handles.DrawWireDisc(spotPos, Vector3.up, rb.roadWidth * 0.45f);
-
-            EditorGUI.BeginChangeCheck();
-            float size = HandleUtility.GetHandleSize(handlePos) * 1.1f;
-            Handles.color = Color.green;
-            Vector3 moved = Handles.Slider(handlePos, Vector3.up, size, Handles.ArrowHandleCap, 0.05f);
-            if (EditorGUI.EndChangeCheck())
+            for (int r = 0; r < rb._regionS.Length - 1; r++)
             {
-                AdjustHeight(rb, moved.y - handlePos.y);
+                rb.SampleAtS(rb._regionS[r], 0, rb._m - 1, out Vector3 p, out Vector3 right, out _, out _);
+                Vector3 h = right * (rb.roadWidth * 0.6f);
+                Handles.DrawLine(p - h, p + h, 3f);
+                string nm = r < rb.regions.Count && rb.regions[r] != null ? rb.regions[r].name : "по умолчанию";
+                Handles.Label(p + Vector3.up * 2f, $"[{r}] {nm}");
             }
-
-            Handles.BeginGUI();
-            GUILayout.BeginArea(new Rect(12, 12, 260, 220), EditorStyles.helpBox);
-            string label = (rb.selectedSectionIndex >= 0 && rb.selectedSectionIndex < rb.sections.Count)
-                ? $"Участок: [{rb.selectedSectionIndex}] {rb.sections[rb.selectedSectionIndex].name}"
-                : "Участок: По умолчанию";
-            GUILayout.Label(label, EditorStyles.boldLabel);
-            GUILayout.Label($"Высота (Y): {activeOffset:0.##} м  (↑ / ↓)", EditorStyles.miniLabel);
-
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("↑ Выше")) AdjustHeight(rb, HeightStep);
-            if (GUILayout.Button("↓ Ниже")) AdjustHeight(rb, -HeightStep);
-            GUILayout.EndHorizontal();
-
-            GUILayout.Space(4);
-            GUILayout.Label("Заменить выбранное место на:", EditorStyles.miniLabel);
-
-            if (GUILayout.Button("По умолчанию"))
-                ReplaceClickedSpotWithSection(rb, -1);
-
-            for (int i = 0; i < rb.sections.Count; i++)
-            {
-                var sec = rb.sections[i];
-                if (sec == null) continue;
-                if (GUILayout.Button($"[{i}] {sec.name}"))
-                    ReplaceClickedSpotWithSection(rb, i);
-            }
-
-            GUILayout.EndArea();
-            Handles.EndGUI();
         }
     }
 #endif
