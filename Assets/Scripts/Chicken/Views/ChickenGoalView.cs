@@ -9,13 +9,13 @@ public class ChickenGoalView : MonoBehaviour
     [SerializeField] private GameObject _victoryCanvas;
 
     [Header("Goal")]
-    [Tooltip("��������� ����. ������������ ������ ��� ������/������� ���������")]
+    [Tooltip("пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ. пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ/пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ")]
     [SerializeField] private int _startGoal = 10;
 
-    [Tooltip("����������� �������������� ����������")]
+    [Tooltip("пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ")]
     [SerializeField] private float _growthMultiplier = 1.5f;
 
-    [Tooltip("���������� ���� �� ����� ����")]
+    [Tooltip("пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ")]
     [SerializeField] private int _roundStep = 5;
 
     [Header("Save")]
@@ -45,6 +45,7 @@ public class ChickenGoalView : MonoBehaviour
     {
         if (_zoneEvent != null)
             _zoneEvent.OnSell -= OnSell;
+        ResumeGame();
     }
 
     private void OnSell(int coins, int chickens)
@@ -74,26 +75,18 @@ public class ChickenGoalView : MonoBehaviour
 
     private void ShowVictory()
     {
-        if (_victoryCanvas != null)
-            _victoryCanvas.SetActive(true);
+        if (_victoryCanvas == null) return;
 
-        SetCameraScriptsActive(false);
-
-        Time.timeScale = 0f;
-        Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = true;
+        _victoryCanvas.transform.SetAsLastSibling();
+        _victoryCanvas.SetActive(true);
+        if (_victoryCanvas.activeInHierarchy)
+            GameState.Pause(this);
     }
 
     public void ResumeGame()
     {
-        if (_victoryCanvas != null)
-            _victoryCanvas.SetActive(false);
-
-        SetCameraScriptsActive(true);
-
-        Time.timeScale = 1f;
-        Cursor.lockState = CursorLockMode.Locked;
-        Cursor.visible = false;
+        if (_victoryCanvas != null) _victoryCanvas.SetActive(false);
+        GameState.Resume(this);
     }
 
     public void ResetSave()
@@ -108,20 +101,6 @@ public class ChickenGoalView : MonoBehaviour
         {
             goalUI.Load();
             goalUI.UpdateText();
-        }
-    }
-
-    private void SetCameraScriptsActive(bool state)
-    {
-        if (Camera.main == null)
-            return;
-
-        foreach (var script in Camera.main.GetComponents<MonoBehaviour>())
-        {
-            if (script != this)
-            {
-                script.enabled = state;
-            }
         }
     }
 
