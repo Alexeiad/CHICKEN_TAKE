@@ -8,11 +8,4 @@ public interface IRotatable
     }
 
     public IEnumerator RotateCell(float rotationTime, float rotationDegree);
-
-    //void RotateCell();
 }
-
-//public interface IRotationRequirement
-//{
-//    bool CanBeRotated { get; }
-//}
