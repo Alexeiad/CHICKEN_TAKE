@@ -1754,25 +1754,50 @@ public class RoadBuilder : MonoBehaviour
     [CustomEditor(typeof(RoadBuilder))]
     class RoadBuilderEditor : Editor
     {
+
         public override void OnInspectorGUI()
         {
             var rb = (RoadBuilder)target;
 
             EditorGUILayout.HelpBox(
-                $"Регионов: {Mathf.Max(1, rb.regions.Count)} (делят поровну). Сид: {rb.seed}\n" +
-                "defaultPrefab всегда заполняет всю длину. Специальные кусочки (Count) вставляются поверх.\n" +
-                "consecutive = пачкой, иначе разброс. Стык: 2 куба в «Joints» — только по высоте.",
+                $"Регионов: {Mathf.Max(1, rb.regions.Count)}. Сид: {rb.seed}",
                 MessageType.Info);
 
             EditorGUILayout.BeginHorizontal();
+
             if (GUILayout.Button("Новый случайный сид"))
                 rb.NewRandomSeed();
+
             if (GUILayout.Button("Пересобрать"))
                 rb.Rebuild();
+
             EditorGUILayout.EndHorizontal();
 
             DrawDefaultInspector();
+
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Террейн", EditorStyles.boldLabel);
+
+            if (GUILayout.Button("Прокопать холм под дорогой"))
+                rb.CarveTerrain();
+
+            if (GUILayout.Button("Вернуть террейн как был"))
+                rb.RestoreTerrain();
+
+            if (GUILayout.Button("Притянуть узлы сплайна к земле"))
+                rb.SnapSplineToTerrain();
+
+            EditorGUILayout.Space();
+
+            if (GUILayout.Button("Забыть резервную копию рельефа"))
+                rb.ForgetTerrainBackup();
+
+            EditorGUILayout.HelpBox(
+                "Первая прокопка сохраняет исходный рельеф. " +
+                "Повторная прокопка использует исходную копию.",
+                MessageType.Info);
         }
+
 
         void OnSceneGUI()
         {
