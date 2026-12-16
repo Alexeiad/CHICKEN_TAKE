@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 
 [CreateAssetMenu(fileName = "NewLevel", menuName = "Minigames/Save The Chicken/Level Data")]
-public class MinigameLevelData : ScriptableObject
+public class MinigameLevelDataSO : ScriptableObject
 {
     public int gridSizeX = 5;
     public int gridSizeY = 5;

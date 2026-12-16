@@ -15,7 +15,7 @@ public class MinigameManager : MonoBehaviour
 
     [Header("УРОВЕНЬ:")]
     public MinigameLevelLoader levelLoader;
-    public MinigameLevelData currentLevel;
+    public MinigameLevelDataSO currentLevel;
 
     [Header("ПЕРЕМЕННЫЕ:")]
     public int cellsWidth = 2;
@@ -92,6 +92,17 @@ public class MinigameManager : MonoBehaviour
         if (Instance == this)
             Instance = null;
     }
+
+    public void Execute()
+    {
+        Generate();
+    }
+
+    public void Execute(MinigameLevelDataSO currentLevel)
+    {
+        Generate();
+    }
+
 
     private void InitializeGameLogic()
     {

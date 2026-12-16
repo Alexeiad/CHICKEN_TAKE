@@ -3,14 +3,14 @@
 using UnityEditor;
 using UnityEngine;
 
-[CustomEditor(typeof(MinigameLevelData))]
+[CustomEditor(typeof(MinigameLevelDataSO))]
 public class MinigameLevelDataEditor : Editor
 {
     private Vector2 _scrollPos;
 
     private MinigameCellData _fillTile;
 
-    private MinigameLevelData Level => (MinigameLevelData)target;
+    private MinigameLevelDataSO Level => (MinigameLevelDataSO)target;
 
     private string SelKey => "LevelSel_" + Level.GetInstanceID();
 

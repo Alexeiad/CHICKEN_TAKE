@@ -15,7 +15,7 @@ public class MinigameLevelLoader : MonoBehaviour
 
 
     // ЗАГРУЗКА УРОВНЯ
-    public void LoadLevel(MinigameLevelData levelData)
+    public void LoadLevel(MinigameLevelDataSO levelData)
     {
         if (levelData == null || cellPrefab == null || gridContainer == null)
         {
