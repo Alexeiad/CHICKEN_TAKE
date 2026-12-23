@@ -12,6 +12,7 @@ public class SceneInstaller : MonoInstaller
 
     [Header("Scene References")]
     [SerializeField] private CameraController _cameraController;
+    [SerializeField] private VehicleEntity _vehicleEntity;
 
     [Header("Prefabs")]
     [SerializeField] private GameObject _playerPrefab;
@@ -39,6 +40,7 @@ public class SceneInstaller : MonoInstaller
             .To(typeof(EntityRegistry<IEntity>))
             .AsSingle();
     }
+
     private void BindEntities()
     {
         // Аниматор нужен для PlayerInputController
@@ -53,12 +55,8 @@ public class SceneInstaller : MonoInstaller
 
         Container.Bind<IEntity>().To<Player>().FromResolve();
 
-        // Машина с сцены
-        Container.Bind<VehicleEntity>()
-            .FromComponentInHierarchy()
-            .AsSingle();
-
-        Container.Bind<IEntity>().To<VehicleEntity>().FromResolve();
+        // Машина с сцены (не IEntity)
+        Container.Bind<VehicleEntity>().FromInstance(_vehicleEntity).AsSingle();
 
         Container.Bind<CameraController>()
             .FromInstance(_cameraController)
@@ -71,6 +69,7 @@ public class SceneInstaller : MonoInstaller
                 .AsTransient();
         }
     }
+
     private void BindControllers()
     {
         if (!_isOnSeat)

@@ -49,6 +49,8 @@ public class Race : MonoBehaviour
     [SerializeField] private GameObject _startPrefab;
     [SerializeField] private GameObject _finishPrefab;
 
+    [SerializeField] private Vector3 gateRotationOffset;
+
     [Header("Настройки")]
     [SerializeField] private int _countdownFrom = 3;
 
@@ -175,7 +177,10 @@ public class Race : MonoBehaviour
         Vector3 worldForward = _track.transform.TransformDirection(tangent);
         Vector3 worldUp = _track.transform.TransformDirection(up);
 
-        GameObject gate = Instantiate(prefab, worldPosition, Quaternion.LookRotation(worldForward, worldUp));
+        Quaternion baseRotation = Quaternion.LookRotation(worldForward, worldUp);
+        Quaternion finalRotation = baseRotation * Quaternion.Euler(gateRotationOffset);
+
+        GameObject gate = Instantiate(prefab, worldPosition, finalRotation);
         Debug.Log($"Ворота {gate.name} созданы в {worldPosition}", gate);
     }
 

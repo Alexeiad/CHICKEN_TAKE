@@ -31,20 +31,31 @@ public class VehicleSpawner : MonoBehaviour
 
     private void Start()
     {
-        // ��� �������� ����� ������ ���������� ��������� � "�� � ����������"
         ResetToNotInVehicle();
+    }
+
+    private bool IsPlayerInVehicle(Player player)
+    {
+        return player != null
+            ? player.State == Player.VehicleState.InVehicle
+            : PlayerFootstepAudio.isOnSeat;
+    }
+
+    private void SetVehicleState(Player player, Player.VehicleState state)
+    {
+        if (player != null)
+            player.SetVehicleState(state);
+
+        PlayerFootstepAudio.isOnSeat = state == Player.VehicleState.InVehicle;
     }
 
     private void ResetToNotInVehicle()
     {
-        PlayerFootstepAudio.isOnSeat = false;
-
         Player player = GetPlayer();
+        SetVehicleState(player, Player.VehicleState.NotInVehicle);
+
         if (player != null)
-        {
-            player.SetVehicleState(Player.VehicleState.NotInVehicle);
             player.gameObject.SetActive(true);
-        }
 
         if (_vehiclePlayerObject != null)
         {
@@ -61,13 +72,13 @@ public class VehicleSpawner : MonoBehaviour
         if (_vehicleObject == null || _vehiclePlayerObject == null)
             return;
 
-        bool isInVehicle = PlayerFootstepAudio.isOnSeat;
+        Player player = GetPlayer();
+        bool isInVehicle = IsPlayerInVehicle(player);
 
         if (isInVehicle)
         {
             if (!_vehiclePlayerObject.activeInHierarchy)
             {
-                Player player = GetPlayer();
                 if (player != null)
                     player.gameObject.SetActive(false);
 
@@ -75,17 +86,15 @@ public class VehicleSpawner : MonoBehaviour
                 SetVehiclePlayerComponentsActive(true);
             }
 
-            TryExitVehicle();
+            TryExitVehicle(player);
             return;
         }
 
-        // ����� �� � ����������
         if (_vehiclePlayerObject.activeInHierarchy)
         {
             SetVehiclePlayerComponentsActive(false);
             _vehiclePlayerObject.SetActive(false);
 
-            Player player = GetPlayer();
             if (player != null)
                 player.gameObject.SetActive(true);
         }
@@ -94,7 +103,7 @@ public class VehicleSpawner : MonoBehaviour
         TryEnterVehicle();
     }
 
-    // ========== ��������� ������ ��� ��������� ==========
+    // ========== Вспомогательные методы для взаимодействия ==========
 
     private void UpdateInteractionZone()
     {
@@ -161,8 +170,7 @@ public class VehicleSpawner : MonoBehaviour
         if (footstepAudio != null)
             footstepAudio.StopFootsteps();
 
-        player.SetVehicleState(Player.VehicleState.InVehicle);
-        PlayerFootstepAudio.isOnSeat = true;
+        SetVehicleState(player, Player.VehicleState.InVehicle);
 
         player.gameObject.SetActive(false);
         _vehiclePlayerObject.SetActive(true);
@@ -172,48 +180,37 @@ public class VehicleSpawner : MonoBehaviour
         PlayInteractionSound();
     }
 
-    private void TryExitVehicle()
+    private void TryExitVehicle(Player player)
     {
-        if (!_vehiclePlayerObject.activeInHierarchy)
-            return;
-
-        float distance = GetHorizontalDistance(
-            _vehiclePlayerObject.transform.position,
-            _vehicleObject.transform.position);
-
-        if (distance > _interactionDistance)
-            return;
-
         if (!Input.GetKeyDown(_interactionKey))
             return;
 
-        ExitVehicle();
+        ExitVehicle(player);
     }
 
-    private void ExitVehicle()
+    private void ExitVehicle(Player player)
     {
-        Player player = GetPlayer();
-        if (player == null)
+        Player targetPlayer = player ?? GetPlayer();
+        if (targetPlayer == null)
             return;
 
         Vector3 exitPosition =
             _vehicleObject.transform.position +
             _vehicleObject.transform.right * _interactionDistance;
 
-        exitPosition.y = player.transform.position.y;
+        exitPosition.y = targetPlayer.transform.position.y;
 
-        PlayerFootstepAudio footstepAudio = player.GetComponent<PlayerFootstepAudio>();
+        PlayerFootstepAudio footstepAudio = targetPlayer.GetComponent<PlayerFootstepAudio>();
         if (footstepAudio != null)
             footstepAudio.StopFootsteps();
 
         SetVehiclePlayerComponentsActive(false);
         _vehiclePlayerObject.SetActive(false);
 
-        player.transform.position = exitPosition;
-        player.gameObject.SetActive(true);
+        targetPlayer.transform.position = exitPosition;
+        targetPlayer.gameObject.SetActive(true);
 
-        player.SetVehicleState(Player.VehicleState.NotInVehicle);
-        PlayerFootstepAudio.isOnSeat = false;
+        SetVehicleState(targetPlayer, Player.VehicleState.NotInVehicle);
 
         UpdateInteractionZone();
     }
