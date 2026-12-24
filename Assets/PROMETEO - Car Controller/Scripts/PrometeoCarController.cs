@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-[RequireComponent(typeof(Rigidbody))]
+
 public class PrometeoCarController : MonoBehaviour
 {
     // Внутренние технические константы, чтобы не засорять инспектор

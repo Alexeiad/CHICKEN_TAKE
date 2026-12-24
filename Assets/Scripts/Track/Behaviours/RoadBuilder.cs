@@ -81,6 +81,8 @@ public class RoadBuilder : MonoBehaviour
 
     [Header("Дорога")]
     [Min(4f)] public float roadWidth = 14f;
+    [Tooltip("Подъём (+) или опускание (-) всей дороги относительно сплайна, м. Одинаково для всех участков")]
+    public float roadHeight = 0f;
     [Min(0.5f)] public float sectionStep = 2.5f;
     [Tooltip("Длина одного повтора текстуры асфальта вдоль дороги, м (для простого асфальта)")]
     [Min(0.1f)] public float roadTileLength = 1f;
@@ -598,122 +600,83 @@ public class RoadBuilder : MonoBehaviour
         }
 
         // Если нет ни default, ни specials — регион будет простым асфальтом
-        if (defInfo == null && specials.Count == 0)
+        if (specials.Count == 0 && (defInfo == null || defLen <= 0.05f))
             return false;
 
-        // --- 3. Размещаем специальные
-        // Список занятых интервалов [start, end] внутри региона (относительно 0..regLen)
-        var occupied = new List<Vector2>(); // x=localStart, y=localEnd
+        // --- 3. Делим регион на равные ячейки: каждый кусок занимает целое число ячеек
+        float baseLen = defLen > 0.05f ? defLen : specials[0].len;
+        int cells = Mathf.Max(1, Mathf.RoundToInt(regLen / baseLen));
+        float cell = regLen / cells;
+        var busy = new bool[cells];
 
         bool consecutive = reg != null && reg.consecutive;
 
-        if (specials.Count > 0)
+        if (!consecutive)
         {
+            for (int i = specials.Count - 1; i > 0; i--)
+            {
+                int j = rng.Next(i + 1);
+                var tmp = specials[i];
+                specials[i] = specials[j];
+                specials[j] = tmp;
+            }
+        }
+
+        // сколько ячеек занимает каждый специальный кусок
+        var need = specials.Select(sl => Mathf.Clamp(Mathf.RoundToInt(sl.len / cell), 1, cells)).ToList();
+
+        // для пачки: случайное начало так, чтобы она влезла целиком
+        int cur = consecutive ? rng.Next(Mathf.Max(0, cells - need.Sum()) + 1) : 0;
+        int skipped = 0;
+
+        for (int n = 0; n < specials.Count; n++)
+        {
+            int k = need[n];
+            int start = -1;
+
             if (consecutive)
             {
-                // Пачка друг за другом. Случайная позиция пачки внутри региона.
-                float packLen = 0f;
-                foreach (var sl in specials) packLen += sl.len;
-                packLen = Mathf.Min(packLen, regLen * 0.98f);
-
-                float packStart = 0f;
-                if (packLen < regLen - 0.1f)
-                    packStart = (float)(rng.NextDouble() * (regLen - packLen));
-
-                float cur = packStart;
-                float scale = packLen / Mathf.Max(1e-4f, specials.Sum(s => s.len));
-                foreach (var sl in specials)
+                if (cur + k <= cells)
                 {
-                    float L = sl.len * scale;
-                    float a = cur;
-                    float b = cur + L;
-                    occupied.Add(new Vector2(a, b));
-                    _placed.Add(new Placed { info = sl.info, s0 = r0 + a, s1 = r0 + b });
-                    cur = b;
+                    start = cur;
+                    cur += k;
                 }
             }
             else
             {
-                // Разброс: каждый экземпляр независимо, стараемся не пересекаться
-                // Сначала перемешаем порядок
-                for (int i = specials.Count - 1; i > 0; i--)
+                var free = new List<int>();
+                for (int i = 0; i + k <= cells; i++)
                 {
-                    int j = rng.Next(i + 1);
-                    var tmp = specials[i];
-                    specials[i] = specials[j];
-                    specials[j] = tmp;
+                    bool ok = true;
+                    for (int j = i; j < i + k; j++)
+                        if (busy[j]) { ok = false; break; }
+                    if (ok)
+                        free.Add(i);
                 }
-
-                foreach (var sl in specials)
-                {
-                    float L = Mathf.Min(sl.len, regLen * 0.9f);
-                    // Пробуем найти свободное место (несколько попыток)
-                    bool placed = false;
-                    for (int attempt = 0; attempt < 40; attempt++)
-                    {
-                        float a = (float)(rng.NextDouble() * (regLen - L));
-                        float b = a + L;
-                        bool overlap = false;
-                        foreach (var o in occupied)
-                        {
-                            if (a < o.y && b > o.x) { overlap = true; break; }
-                        }
-                        if (!overlap)
-                        {
-                            occupied.Add(new Vector2(a, b));
-                            _placed.Add(new Placed { info = sl.info, s0 = r0 + a, s1 = r0 + b });
-                            placed = true;
-                            break;
-                        }
-                    }
-                    // Если не нашли — всё равно ставим в случайное место (перекроет)
-                    if (!placed)
-                    {
-                        float a = (float)(rng.NextDouble() * (regLen - L));
-                        occupied.Add(new Vector2(a, a + L));
-                        _placed.Add(new Placed { info = sl.info, s0 = r0 + a, s1 = r0 + a + L });
-                    }
-                }
+                if (free.Count > 0)
+                    start = free[rng.Next(free.Count)];
             }
+
+            if (start < 0)
+            {
+                skipped++;
+                continue;
+            }
+
+            for (int j = start; j < start + k; j++)
+                busy[j] = true;
+            _placed.Add(new Placed { info = specials[n].info, s0 = r0 + start * cell, s1 = r0 + (start + k) * cell });
         }
 
-        // --- 4. Заполняем ВСЕ оставшиеся дыры default-кусочками
+        if (skipped > 0)
+            Debug.LogWarning($"RoadBuilder: в регионе {regIdx} не хватило места для {skipped} кусочков. Уменьши Count или Length.", this);
+
+        // --- 4. Свободные ячейки заполняем default: все плитки одной длины
         if (defInfo != null && defLen > 0.05f)
         {
-            // Сортируем занятые интервалы
-            occupied.Sort((a, b) => a.x.CompareTo(b.x));
-
-            float cursor = 0f;
-            for (int i = 0; i <= occupied.Count; i++)
-            {
-                float gapStart = cursor;
-                float gapEnd = (i < occupied.Count) ? occupied[i].x : regLen;
-
-                if (gapEnd - gapStart > 0.05f)
-                {
-                    // Нарезаем default-плитки в этот gap
-                    float pos = gapStart;
-                    while (pos < gapEnd - 0.01f)
-                    {
-                        float remain = gapEnd - pos;
-                        float L = Mathf.Min(defLen, remain);
-                        // последний кусок в gap растягиваем до конца, чтобы не было дыр
-                        if (remain < defLen * 1.5f)
-                            L = remain;
-
-                        _placed.Add(new Placed
-                        {
-                            info = defInfo,
-                            s0 = r0 + pos,
-                            s1 = r0 + pos + L
-                        });
-                        pos += L;
-                    }
-                }
-
-                if (i < occupied.Count)
-                    cursor = occupied[i].y;
-            }
+            for (int i = 0; i < cells; i++)
+                if (!busy[i])
+                    _placed.Add(new Placed { info = defInfo, s0 = r0 + i * cell, s1 = r0 + (i + 1) * cell });
         }
 
         // Сортируем все placed по s0 (чтобы идти по порядку)
@@ -798,7 +761,7 @@ public class RoadBuilder : MonoBehaviour
         for (int i = 0; i < M; i++)
         {
             container.Evaluate(0, (float)i / N, out var p, out var tan, out var upv);
-            _pos[i] = (Vector3)p;
+            _pos[i] = (Vector3)p + Vector3.up * roadHeight;
             if (i > 0)
                 _s[i] = _s[i - 1] + Vector3.Distance(_pos[i], _pos[i - 1]);
         }
@@ -1629,7 +1592,7 @@ public class RoadBuilder : MonoBehaviour
         {
             float tt = Mathf.Min(1f, (float)i / steps);
             container.Evaluate(0, tt, out var p, out var tan, out var upv);
-            Vector3 pos = (Vector3)p;
+            Vector3 pos = (Vector3)p + Vector3.up * roadHeight;
             if (i % pickEvery == 0)
                 roadPts.Add(pos);
             Vector3 f = (Vector3)tan;
