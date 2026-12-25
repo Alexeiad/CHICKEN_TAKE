@@ -11,11 +11,11 @@ public class SceneInstaller : MonoInstaller
     [SerializeField] private GameSettingsSO _gameSettings;
 
     [Header("Scene References")]
+    [SerializeField] private Player _player; // пеший игрок со сцены
     [SerializeField] private CameraController _cameraController;
     [SerializeField] private VehicleEntity _vehicleEntity;
 
     [Header("Prefabs")]
-    [SerializeField] private GameObject _playerPrefab;
     [SerializeField] private GameObject _chickenPrefab; // Префаб курицы со скриптом Chicken
 
     public override void InstallBindings()
@@ -39,6 +39,8 @@ public class SceneInstaller : MonoInstaller
         Container.Bind(typeof(IEntityRegistry<IEntity>))
             .To(typeof(EntityRegistry<IEntity>))
             .AsSingle();
+
+        Container.Bind<CurrentPlayer>().AsSingle();
     }
 
     private void BindEntities()
@@ -48,9 +50,9 @@ public class SceneInstaller : MonoInstaller
             .FromInstance(_playerAnimator)
             .AsSingle();
 
-        // Игрок уже лежит на сцене
+        // Конкретный игрок, назначенный в инспекторе
         Container.Bind<Player>()
-            .FromComponentInHierarchy()
+            .FromInstance(_player)
             .AsSingle();
 
         Container.Bind<IEntity>().To<Player>().FromResolve();

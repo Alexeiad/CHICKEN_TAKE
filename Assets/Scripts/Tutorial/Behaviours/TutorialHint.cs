@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using Zenject;
 
 /// <summary>
 /// Главный скрипт обучалок. Единственный, кто проверяет дистанцию и показывает текст.
@@ -44,7 +45,7 @@ public class TutorialHint : MonoBehaviour
     [Tooltip("Путь к JSON в папке Resources без расширения.")]
     [SerializeField] private string _hintsJsonPath = "TutorialHints";
 
-    private Player _player;
+    private CurrentPlayer _currentPlayer;
 
     private static readonly List<TutorialHintView> Boxes = new List<TutorialHintView>();
     private readonly Dictionary<TutorialHintType, string> _textByType = new Dictionary<TutorialHintType, string>();
@@ -57,6 +58,12 @@ public class TutorialHint : MonoBehaviour
 
     public static void Register(TutorialHintView box) { if (!Boxes.Contains(box)) Boxes.Add(box); }
     public static void Unregister(TutorialHintView box) { Boxes.Remove(box); }
+
+    [Inject]
+    private void Construct(CurrentPlayer currentPlayer)
+    {
+        _currentPlayer = currentPlayer;
+    }
 
     private void Awake()
     {
@@ -85,26 +92,21 @@ public class TutorialHint : MonoBehaviour
 
     private void Update()
     {
-        if (_hintText == null) return;
+        if (_hintText == null || _currentPlayer == null) return;
 
-        if (_player == null)
-        {
-            _player = FindFirstObjectByType<Player>();
-            if (_player == null) return;
-        }
+        Player player = _currentPlayer.Get();
 
         float dt = Time.unscaledDeltaTime;
         bool wantShow = false;
 
-        if (!_player.gameObject.activeInHierarchy)
+        if (player == null)
         {
-            // Игрок выключен (сидит в транспорте)
             _current = null;
             _hasLastPos = false;
         }
         else
         {
-            Vector3 pos = _player.transform.position;
+            Vector3 pos = player.transform.position;
 
             // Скорость только по горизонтали
             Vector3 delta = pos - _lastPos;
@@ -195,6 +197,6 @@ public class TutorialHint : MonoBehaviour
         if (_canvasGroup != null) _canvasGroup.alpha = _alpha;
 
         if (_hintRoot != null) { if (_hintRoot.activeSelf != visible) _hintRoot.SetActive(visible); }
-        else if (_hintText.gameObject.activeSelf != visible) _hintText.gameObject.SetActive(visible);
+        else if (_hintText != null && _hintText.gameObject.activeSelf != visible) _hintText.gameObject.SetActive(visible);
     }
 }

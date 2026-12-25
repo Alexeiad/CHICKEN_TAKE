@@ -404,10 +404,18 @@ PrefabInstance:
       propertyPath: m_IsActive
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 1254112255998747641, guid: 6e56345d0ce50874da14ddd4ef276a91, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 1473277909342541958, guid: 6e56345d0ce50874da14ddd4ef276a91, type: 3}
       propertyPath: socket
       value: 
       objectReference: {fileID: 277603862}
+    - target: {fileID: 1473277909342541958, guid: 6e56345d0ce50874da14ddd4ef276a91, type: 3}
+      propertyPath: initialType
+      value: 2
+      objectReference: {fileID: 0}
     - target: {fileID: 7941147712754495746, guid: 6e56345d0ce50874da14ddd4ef276a91, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -9626,17 +9634,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 1129198997422914418, guid: 6e56345d0ce50874da14ddd4ef276a91, type: 3}
   m_PrefabInstance: {fileID: 14799820}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &277603861 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 4633190295133058092, guid: 6e56345d0ce50874da14ddd4ef276a91, type: 3}
-  m_PrefabInstance: {fileID: 14799820}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 277603857}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c0fefceefe666bb4682b272ec8c5bdd0, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
 --- !u!4 &277603862 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 7941147712754495746, guid: 6e56345d0ce50874da14ddd4ef276a91, type: 3}
@@ -9687,9 +9684,9 @@ MonoBehaviour:
   _isOnSeat: 0
   _playerAnimator: {fileID: 1317041803}
   _gameSettings: {fileID: 11400000, guid: 3c1694854b700d74ca4ecfeb33643a77, type: 2}
+  _player: {fileID: 1336178089}
   _cameraController: {fileID: 2116291381}
   _vehicleEntity: {fileID: 277603864}
-  _playerPrefab: {fileID: 1336178075}
   _chickenPrefab: {fileID: 4505734340842329029, guid: 0bedd38a78d122a45b5f3c6e57f809e2, type: 3}
 --- !u!4 &289426752
 Transform:
@@ -16261,13 +16258,25 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6191247310158567740, guid: 26df242bd8dd0f44ebf66eafe23b7244, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 1600
+      objectReference: {fileID: 0}
+    - target: {fileID: 6191247310158567740, guid: 26df242bd8dd0f44ebf66eafe23b7244, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 1600
+      objectReference: {fileID: 0}
+    - target: {fileID: 6191247310158567740, guid: 26df242bd8dd0f44ebf66eafe23b7244, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 137.5
+      objectReference: {fileID: 0}
     - target: {fileID: 8866057548208817514, guid: 26df242bd8dd0f44ebf66eafe23b7244, type: 3}
       propertyPath: m_Name
       value: HangarMenu
       objectReference: {fileID: 0}
     - target: {fileID: 8866057548208817514, guid: 26df242bd8dd0f44ebf66eafe23b7244, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -26733,6 +26742,10 @@ PrefabInstance:
       propertyPath: m_IsActive
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 283322717270637564, guid: cb67abd970e46f8488fa6e85dadb14d6, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 762327596150545888, guid: cb67abd970e46f8488fa6e85dadb14d6, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -31536,6 +31549,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   nonRigidbodyVelocity: 0
   attenuationObject: {fileID: 0}
+--- !u!114 &1336178089 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 288200119013154857, guid: 73bc42c461d98824abd63f847c5ef710, type: 3}
+  m_PrefabInstance: {fileID: 1336178074}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1336178075}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1b3ffa194ee5d4745943225818279d1b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
 --- !u!1 &1337557653
 GameObject:
   m_ObjectHideFlags: 0
@@ -32417,7 +32441,7 @@ Transform:
   m_GameObject: {fileID: 1408705470}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: -100, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -33176,7 +33200,7 @@ GameObject:
   m_Layer: 0
   m_Name: VehicleSpawner
   m_TagString: Untagged
-  m_Icon: {fileID: 0}
+  m_Icon: {fileID: 2974397684917235467, guid: 0000000000000000d000000000000000, type: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
@@ -33192,10 +33216,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 362732cb3f4528e46bc762b60dd0d448, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  _initialState: 0
   _vehicleObject: {fileID: 277603857}
-  _vehiclePlayerObject: {fileID: 0}
-  _vehiclePlayerComponents:
-  - {fileID: 277603861}
   _interactionDistance: 8
   _interactionKey: 101
   _interactionZone: {fileID: 11400000, guid: 067e72a6b23ec5f448d424c7b211d7b5, type: 2}
@@ -38895,6 +38917,10 @@ PrefabInstance:
       propertyPath: m_IsActive
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6523559508758256784, guid: 90c3c8669f241f24aa9d58be735668bd, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -40329,7 +40355,7 @@ Transform:
   m_GameObject: {fileID: 1919002956}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -38.7, y: -8.69, z: -7.79}
+  m_LocalPosition: {x: -37.3, y: -6.13, z: -17.9}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -40375,7 +40401,7 @@ Camera:
     width: 1
     height: 1
   near clip plane: 0.3
-  far clip plane: 15
+  far clip plane: 100
   field of view: 60
   orthographic: 0
   orthographic size: 5
@@ -41348,6 +41374,10 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 689287876690014407, guid: 97105f80b94e3c946b6d7eb96e492c04, type: 3}
       propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5510224229078464697, guid: 97105f80b94e3c946b6d7eb96e492c04, type: 3}
+      propertyPath: m_Enabled
       value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
