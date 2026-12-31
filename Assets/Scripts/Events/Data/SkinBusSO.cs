@@ -13,5 +13,25 @@ public class SkinBusSO : ScriptableObject
 {
     public event Action<SkinSelectionType> OnSelectionChanged;
 
-    public void Raise(SkinSelectionType selectionType) => OnSelectionChanged?.Invoke(selectionType);
+    // Выбор есть всегда: пока ничего не загружено, это Manual
+    public SkinSelectionType CurrentSelection { get; private set; }
+
+    public void Subscribe(Action<SkinSelectionType> listener)
+    {
+        OnSelectionChanged += listener;
+
+        // Новый подписчик сразу получает текущее состояние
+        listener.Invoke(CurrentSelection);
+    }
+
+    public void Unsubscribe(Action<SkinSelectionType> listener)
+    {
+        OnSelectionChanged -= listener;
+    }
+
+    public void Raise(SkinSelectionType selection)
+    {
+        CurrentSelection = selection;
+        OnSelectionChanged?.Invoke(selection);
+    }
 }

@@ -1,18 +1,45 @@
-using System.Collections;
+using System.Linq;
 using FMODUnity;
 using UnityEngine;
 using Zenject;
 
 public class VehicleSpawner : MonoBehaviour
 {
-    public enum VehicleState
+    // Все ссылки внутри транспорта, собираются один раз
+    private readonly struct VehicleParts
     {
-        OnFoot,
-        InVehicle
+        public readonly PrometeoCarController[] Controllers;
+        public readonly Rigidbody[] Rigidbodies;
+        public readonly WheelCollider[] Wheels;
+        public readonly Transform Body;
+
+        public VehicleParts(GameObject vehicle)
+        {
+            VehicleEntity entity = vehicle.GetComponentInChildren<VehicleEntity>(true);
+
+            Controllers = entity.GetComponentsInChildren<PrometeoCarController>(true);
+            Rigidbodies = entity.GetComponentsInChildren<Rigidbody>(true);
+            Wheels = entity.GetComponentsInChildren<WheelCollider>(true);
+            Body = Controllers[0].transform;
+        }
     }
 
-    [Header("Initial State")]
-    [SerializeField] private VehicleState _initialState = VehicleState.OnFoot;
+    // Чем отличаются состояния друг от друга
+    private readonly struct Mode
+    {
+        public readonly Player.VehicleState PlayerState;
+        public readonly Transform ZoneCenter;
+
+        public bool IsDriving => PlayerState == Player.VehicleState.InVehicle;
+
+        public Mode(Player.VehicleState playerState, Transform zoneCenter)
+        {
+            PlayerState = playerState;
+            ZoneCenter = zoneCenter;
+        }
+    }
+
+    private const float ParkingBrakeTorque = 10000f;
 
     [Header("Vehicle")]
     [SerializeField] private GameObject _vehicleObject;
@@ -24,20 +51,23 @@ public class VehicleSpawner : MonoBehaviour
     [Header("Interaction UI")]
     [SerializeField] private PlayerInteractionZoneSO _interactionZone;
 
+    [Header("Skin")]
+    [SerializeField] private SkinBusSO _skinBus;
+
     [Header("Audio")]
     [SerializeField] private EventReference _interactionEvent;
 
     private Player _player;
-    private Player _vehiclePlayer;
-    private VehicleEntity _vehicleEntity;
+    private VehicleParts _vehicle;
+    private Player _driver;
+    private bool _skinChanged;
 
-    private PrometeoCarController[] _carControllers;
-    private Rigidbody[] _vehicleRigidbodies;
-    private WheelCollider[] _wheelColliders;
+    private Mode _notSpawned; // пешком, транспорта ещё нет: зона у точки спавна
+    private Mode _parked;     // пешком, транспорт стоит: зона вокруг него
+    private Mode _driving;    // за рулём: E выходит
+    private Mode _current;
 
-    private VehicleState _state;
-    private bool _wasInZone;
-    private bool _isEntering;
+    private bool _isInZone;
 
     [Inject]
     public void Construct(Player player)
@@ -45,333 +75,203 @@ public class VehicleSpawner : MonoBehaviour
         _player = player;
     }
 
+    // ---------- Инициализация ----------
+
     private void Awake()
     {
-        _state = _initialState;
+        _vehicle = new VehicleParts(_vehicleObject);
+
+        _notSpawned = new Mode(Player.VehicleState.NotInVehicle, transform);
+        _parked = new Mode(Player.VehicleState.NotInVehicle, _vehicle.Body);
+        _driving = new Mode(Player.VehicleState.InVehicle, _vehicle.Body);
+
+        _driver = FindDriver();
     }
+
+    private void OnEnable()
+    {
+        _skinBus.Subscribe(OnSkinChanged);
+    }
+
+    private void OnDisable()
+    {
+        _skinBus.Unsubscribe(OnSkinChanged);
+    }
+
+    private void Start()
+    {
+        SetMode(GetStartMode());
+    }
+
+    private Mode GetStartMode()
+    {
+        if (_player.State == Player.VehicleState.InVehicle)
+            return _driving;
+
+        return _vehicleObject.activeInHierarchy ? _parked : _notSpawned;
+    }
+
+    // ---------- Скин ----------
+
+    // Только помечаем: скрипт, который включает скин, может получить событие позже нас
+    private void OnSkinChanged(SkinSelectionType selection)
+    {
+        _skinChanged = true;
+    }
+
+    // Включённый скин, а если всё выключено, то остаётся текущий водитель
+    private Player FindDriver()
+    {
+        Transform root = _vehicleObject.transform;
+
+        return _vehicleObject.GetComponentInChildren<VehicleEntity>(true)
+            .GetComponentsInChildren<Player>(true)
+            .OrderByDescending(player => IsSwitchedOn(player.transform.parent, root))
+            .ThenByDescending(player => player.gameObject.activeSelf)
+            .ThenByDescending(player => player == _driver)
+            .First();
+    }
+
+    // Проверяем только объекты внутри машины: сама она может быть ещё не заспавнена
+    private static bool IsSwitchedOn(Transform target, Transform root)
+    {
+        for (; target != root; target = target.parent)
+        {
+            if (!target.gameObject.activeSelf)
+                return false;
+        }
+
+        return true;
+    }
+
+    // ---------- Автомат ----------
 
     private void Update()
     {
-        if (GameState.IsPaused ||
-            InformationPointView.BlocksGameplayInput ||
-            _isEntering)
+        if (GameState.IsPaused || InformationPointView.BlocksGameplayInput)
             return;
 
-        if (_state == VehicleState.OnFoot)
-        {
-            UpdateInteractionZone();
+        if (_skinChanged)
+            SetMode(_current);
 
-            if (Input.GetKeyDown(_interactionKey) && IsPlayerNear())
-                EnterVehicle();
-        }
-        else if (Input.GetKeyDown(_interactionKey))
-        {
+        if (!_current.IsDriving)
+            SetInteractionZone(IsPlayerNear());
+
+        if (!Input.GetKeyDown(_interactionKey))
+            return;
+
+        if (_current.IsDriving)
             ExitVehicle();
-        }
+        else if (_isInZone)
+            EnterVehicle();
     }
-
-    // ==================== ENTER ====================
 
     private void EnterVehicle()
     {
-        if (_player == null || _vehicleObject == null)
-            return;
-
-        _isEntering = true;
-
-        ActivateVehicle();
-
-        StartCoroutine(WaitForVehicleAndEnter());
-    }
-
-    private IEnumerator WaitForVehicleAndEnter()
-    {
-        while (!HasVehicleComponents())
-        {
-            FindVehicleComponents(requireActiveVehiclePlayer: true);
-            yield return null;
-        }
-
-        // Выключаем пешего игрока
-        _player.gameObject.SetActive(false);
-
-        // Включаем игрока транспорта
-        SetVehiclePlayerActive(true);
-
-        // Снимаем стояночный тормоз с колёс перед поездкой
-        ReleaseVehicleBrakes();
-
-        // Включаем управление транспортом
-        SetCarControllersEnabled(true);
-
-        PlayerFootstepAudio.isOnSeat = true;
-        _player.SetVehicleState(Player.VehicleState.InVehicle);
-
-        _state = VehicleState.InVehicle;
-
-        SetInteractionZone(false);
+        SetMode(_driving);
         PlayInteractionSound();
-
-        _isEntering = false;
     }
-
-    // ==================== EXIT ====================
 
     private void ExitVehicle()
     {
-        if (_player == null)
-            return;
+        // Ставим пешего игрока у двери, пока он ещё выключен
+        _player.transform.position = GetExitPosition();
 
-        // Принудительно ищем компоненты заново (если _vehiclePlayer ещё не найден, возьмём активного)
-        FindVehicleComponents(requireActiveVehiclePlayer: _vehiclePlayer == null);
-
-        Vector3 exitPosition =
-            _vehicleObject.transform.position +
-            _vehicleObject.transform.right * _interactionDistance;
-
-        exitPosition.y = _player.transform.position.y;
-
-        // 1. Полностью останавливаем и отключаем управление
-        SetCarControllersEnabled(false);
-        StopVehicle();
-
-        // 2. Отключаем транспортного игрока (болванку)
-        SetVehiclePlayerActive(false);
-
-        // 3. Возвращаем пешего игрока
-        _player.transform.position = exitPosition;
-        _player.SetVehicleState(Player.VehicleState.NotInVehicle);
-        _player.gameObject.SetActive(true);
-        _player.enabled = true;
-
-        PlayerFootstepAudio.isOnSeat = false;
-
-        // 4. Меняем состояние
-        _state = VehicleState.OnFoot;
-
-        UpdateInteractionZone();
+        SetMode(_parked);
+        PlayInteractionSound();
     }
 
-    // ==================== VEHICLE COMPONENTS ====================
-
-    private void SetVehiclePlayerActive(bool active)
+    private void SetMode(Mode mode)
     {
-        if (_vehiclePlayer == null && _vehicleObject != null)
-            FindVehicleComponents(requireActiveVehiclePlayer: active);
+        _current = mode;
+        bool driving = mode.IsDriving;
 
-        if (_vehiclePlayer == null)
-            return;
+        if (driving)
+        {
+            SpawnVehicle();
+            SetInteractionZone(false);
+        }
 
-        _vehiclePlayer.enabled = active;
-        _vehiclePlayer.gameObject.SetActive(active);
+        // Не держим старую ссылку: при смене скина водителя могли уничтожить
+        _driver = FindDriver();
+        _skinChanged = false;
+
+        _player.gameObject.SetActive(!driving);
+        _driver.gameObject.SetActive(driving);
+        _driver.enabled = driving;
+        PlayerFootstepAudio.isOnSeat = driving;
+        SetVehicleControl(driving);
+
+        // После включения объектов, чтобы у водителя уже отработал Awake
+        _player.SetVehicleState(mode.PlayerState);
+        _driver.SetVehicleState(mode.PlayerState);
     }
 
-    private bool FindVehicleComponents(bool requireActiveVehiclePlayer = false)
-    {
-        if (_vehicleObject == null)
-            return false;
+    // ---------- Транспорт ----------
 
-        if (_vehicleEntity == null)
-        {
-            _vehicleEntity = _vehicleObject.GetComponentInChildren<VehicleEntity>(true);
-        }
-
-        if (_vehicleEntity == null)
-            return false;
-
-        // Первый раз ищем того Player в транспорте, который стал активным
-        if (_vehiclePlayer == null)
-        {
-            Player[] players = _vehicleEntity.GetComponentsInChildren<Player>(true);
-
-            foreach (Player candidate in players)
-            {
-                if (candidate != null &&
-                    candidate != _player &&
-                    candidate.gameObject.activeInHierarchy)
-                {
-                    _vehiclePlayer = candidate;
-                    break;
-                }
-            }
-        }
-
-        // Находим все контроллеры транспорта
-        if (_carControllers == null || _carControllers.Length == 0)
-        {
-            _carControllers = _vehicleEntity.GetComponentsInChildren<PrometeoCarController>(true);
-        }
-
-        // Находим Rigidbody транспорта
-        if (_vehicleRigidbodies == null || _vehicleRigidbodies.Length == 0)
-        {
-            _vehicleRigidbodies = _vehicleEntity.GetComponentsInChildren<Rigidbody>(true);
-        }
-
-        // Находим WheelCollider'ы (критично для остановки)
-        if (_wheelColliders == null || _wheelColliders.Length == 0)
-        {
-            _wheelColliders = _vehicleEntity.GetComponentsInChildren<WheelCollider>(true);
-        }
-
-        return HasVehicleComponents(requireActiveVehiclePlayer);
-    }
-
-    private bool HasVehicleComponents(bool requireActiveVehiclePlayer = false)
-    {
-        bool hasPlayer = requireActiveVehiclePlayer
-            ? _vehiclePlayer != null && _vehiclePlayer.gameObject.activeInHierarchy
-            : _vehiclePlayer != null;
-
-        return _vehicleEntity != null &&
-               hasPlayer &&
-               _carControllers != null &&
-               _carControllers.Length > 0;
-    }
-
-    private void SetCarControllersEnabled(bool value)
-    {
-        if (_carControllers == null)
-            return;
-
-        foreach (PrometeoCarController controller in _carControllers)
-        {
-            if (controller != null)
-                controller.enabled = value;
-        }
-    }
-
-    private void ReleaseVehicleBrakes()
-    {
-        if (_wheelColliders == null)
-            return;
-
-        foreach (WheelCollider wheel in _wheelColliders)
-        {
-            if (wheel != null)
-                wheel.brakeTorque = 0f;
-        }
-    }
-
-    private void StopVehicle()
-    {
-        // 1. Отключаем контроллеры
-        SetCarControllersEnabled(false);
-
-        // 2. Гасим Rigidbody
-        if (_vehicleRigidbodies != null)
-        {
-            foreach (Rigidbody body in _vehicleRigidbodies)
-            {
-                if (body == null)
-                    continue;
-
-                body.velocity = Vector3.zero;
-                body.angularVelocity = Vector3.zero;
-                body.Sleep();
-            }
-        }
-
-        // 3. Жёстко гасим все WheelCollider'ы (самое важное для Prometeo)
-        if (_wheelColliders != null)
-        {
-            foreach (WheelCollider wheel in _wheelColliders)
-            {
-                if (wheel == null)
-                    continue;
-
-                wheel.motorTorque = 0f;
-                wheel.brakeTorque = 10000f;
-                wheel.steerAngle = 0f;
-            }
-        }
-        else if (_vehicleEntity != null)
-        {
-            // На всякий случай ищем заново
-            WheelCollider[] wheels = _vehicleEntity.GetComponentsInChildren<WheelCollider>(true);
-            foreach (WheelCollider wheel in wheels)
-            {
-                if (wheel == null)
-                    continue;
-
-                wheel.motorTorque = 0f;
-                wheel.brakeTorque = 10000f;
-                wheel.steerAngle = 0f;
-            }
-        }
-    }
-
-    // ==================== VEHICLE ACTIVATION ====================
-
-    private void ActivateVehicle()
+    private void SpawnVehicle()
     {
         if (_vehicleObject.activeInHierarchy)
             return;
 
-        Vector3 spawnPosition = transform.position;
-        spawnPosition.y = _vehicleObject.transform.position.y;
+        Vector3 position = transform.position;
+        position.y = _vehicleObject.transform.position.y;
 
-        _vehicleObject.transform.SetPositionAndRotation(
-            spawnPosition,
-            transform.rotation);
-
+        _vehicleObject.transform.SetPositionAndRotation(position, transform.rotation);
         _vehicleObject.SetActive(true);
     }
 
-    // ==================== INTERACTION ====================
+    private void SetVehicleControl(bool driving)
+    {
+        foreach (PrometeoCarController controller in _vehicle.Controllers)
+            controller.enabled = driving;
+
+        foreach (WheelCollider wheel in _vehicle.Wheels)
+        {
+            wheel.motorTorque = 0f;
+            wheel.steerAngle = 0f;
+            wheel.brakeTorque = driving ? 0f : ParkingBrakeTorque;
+        }
+
+        if (driving)
+            return;
+
+        foreach (Rigidbody body in _vehicle.Rigidbodies)
+        {
+            body.velocity = Vector3.zero;
+            body.angularVelocity = Vector3.zero;
+            body.Sleep();
+        }
+    }
+
+    // ---------- Взаимодействие ----------
 
     private bool IsPlayerNear()
     {
-        if (_player == null ||
-            !_player.gameObject.activeInHierarchy ||
-            _vehicleObject == null)
-            return false;
+        Vector3 offset = _player.transform.position - _current.ZoneCenter.position;
+        offset.y = 0f;
 
-        Vector3 targetPosition = _vehicleObject.activeInHierarchy
-            ? _vehicleObject.transform.position
-            : transform.position;
-
-        return GetHorizontalDistance(
-            _player.transform.position,
-            targetPosition) <= _interactionDistance;
+        return offset.magnitude <= _interactionDistance;
     }
 
-    private void UpdateInteractionZone()
+    private Vector3 GetExitPosition()
     {
-        if (_interactionZone == null)
-            return;
+        Vector3 side = Vector3.ProjectOnPlane(_vehicle.Body.right, Vector3.up).normalized;
 
-        SetInteractionZone(IsPlayerNear());
+        return _vehicle.Body.position + side * _interactionDistance;
     }
 
     private void SetInteractionZone(bool isInZone)
     {
-        if (_interactionZone == null || _wasInZone == isInZone)
+        if (_isInZone == isInZone)
             return;
 
-        _wasInZone = isInZone;
+        _isInZone = isInZone;
         _interactionZone.SetZoneState(isInZone);
     }
 
-    // ==================== AUDIO ====================
-
     private void PlayInteractionSound()
     {
-        if (_interactionEvent.IsNull)
-            return;
-
-        RuntimeManager.PlayOneShot(
-            _interactionEvent,
-            transform.position);
-    }
-
-    // ==================== HELPERS ====================
-
-    private float GetHorizontalDistance(Vector3 first, Vector3 second)
-    {
-        first.y = 0f;
-        second.y = 0f;
-
-        return Vector3.Distance(first, second);
+        RuntimeManager.PlayOneShot(_interactionEvent, _vehicle.Body.position);
     }
 }

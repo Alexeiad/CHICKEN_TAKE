@@ -1,11 +1,28 @@
+using System;
 using UnityEngine;
 
 public class SkinChangeInput : MonoBehaviour
 {
-    [SerializeField] private SkinBusSO bus;
+    private static readonly int SelectionCount =
+        Enum.GetValues(typeof(SkinSelectionType)).Length;
 
-    public void SelectTransport() => bus.Raise(SkinSelectionType.Manual);
-    public void SelectPaint() => bus.Raise(SkinSelectionType.Race);
-    public void SelectAddon() => bus.Raise(SkinSelectionType.Big);
-    public void Select(SkinSelectionType type) => bus.Raise(type);
+    [SerializeField] private SkinBusSO _bus;
+
+    public void Next()
+    {
+        Shift(1);
+    }
+
+    public void Previous()
+    {
+        Shift(-1);
+    }
+
+    // Свой индекс не храним: текущий выбор знает шина
+    private void Shift(int step)
+    {
+        int index = ((int)_bus.CurrentSelection + step + SelectionCount) % SelectionCount;
+
+        _bus.Raise((SkinSelectionType)index);
+    }
 }

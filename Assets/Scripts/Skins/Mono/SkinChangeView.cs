@@ -1,58 +1,78 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.Serialization;
 using UnityEngine.UI;
 
-public class SkinChangeView : MonoBehaviour, ISkinHandler<SkinCardData>
+public class SkinChangeView : MonoBehaviour, ISkinHandler<SkinCardData>, ISkinStrategy<SkinCardData>
 {
-    [SerializeField] private SkinBusSO bus;
-    [SerializeField] private SkinCatalogSO catalog;
-    [SerializeField] private TMP_Text titleText;
-    [SerializeField] private TMP_Text descriptionText;
-    [SerializeField] private Image[] badgeSlots;
+    [Header("Data")]
+    [FormerlySerializedAs("bus")]
+    [SerializeField] private SkinBusSO _bus;
 
-    public SkinBusSO Bus => bus;
-    public ISkinStrategy<SkinCardData> Strategy { get; private set; }
+    [FormerlySerializedAs("catalog")]
+    [SerializeField] private SkinCatalogSO _catalog;
 
-    private void Awake() => Strategy = new CardStrategy(this);
+    [Header("UI")]
+    [FormerlySerializedAs("titleText")]
+    [SerializeField] private TMP_Text _titleText;
+
+    [FormerlySerializedAs("descriptionText")]
+    [SerializeField] private TMP_Text _descriptionText;
+
+    [FormerlySerializedAs("badgeSlots")]
+    [SerializeField] private Image[] _badgeSlots;
+
+    public SkinBusSO Bus => _bus;
+    public ISkinStrategy<SkinCardData> Strategy => this;
 
     private void OnEnable()
     {
-        if (bus != null)
-            bus.OnSelectionChanged += HandleSelection;
+        _bus.Subscribe(HandleSelection);
+    }
+
+    // Start идёт после того, как окно полностью создано,
+    // поэтому тексты уже никто не перетрёт при создании
+    private void Start()
+    {
+        HandleSelection(_bus.CurrentSelection);
     }
 
     private void OnDisable()
     {
-        if (bus != null)
-            bus.OnSelectionChanged -= HandleSelection;
+        _bus.Unsubscribe(HandleSelection);
     }
 
-    public void HandleSelection(SkinSelectionType type)
+    public void HandleSelection(SkinSelectionType selection)
     {
-        if (catalog != null && catalog.TryGet(type, out var card))
-            Strategy.Apply(card);
+        if (_catalog.TryGet(selection, out SkinCardData card))
+            Apply(card);
     }
 
-    private sealed class CardStrategy : ISkinStrategy<SkinCardData>
+    public void Apply(SkinCardData card)
     {
-        private readonly SkinChangeView _owner;
-        public CardStrategy(SkinChangeView owner) => _owner = owner;
+        ShowTexts(card);
+        ShowBadges(card.badges);
+    }
 
-        public void Apply(SkinCardData card)
+    private void ShowTexts(SkinCardData card)
+    {
+        _titleText.text = card.title;
+        _descriptionText.text = card.description;
+    }
+
+    private void ShowBadges(Sprite[] badges)
+    {
+        for (int i = 0; i < _badgeSlots.Length; i++)
         {
-            if (_owner.titleText != null) _owner.titleText.text = card.title;
-            if (_owner.descriptionText != null) _owner.descriptionText.text = card.description;
-
-            if (_owner.badgeSlots == null) return;
-            for (int i = 0; i < _owner.badgeSlots.Length; i++)
-            {
-                var slot = _owner.badgeSlots[i];
-                if (slot == null) continue;
-
-                bool hasSprite = card.badges != null && i < card.badges.Length && card.badges[i] != null;
-                slot.gameObject.SetActive(hasSprite);
-                if (hasSprite) slot.sprite = card.badges[i];
-            }
+            Sprite badge = i < badges.Length ? badges[i] : null;
+            ShowBadge(_badgeSlots[i], badge);
         }
+    }
+
+    // Нет спрайта - слот скрыт
+    private void ShowBadge(Image slot, Sprite badge)
+    {
+        slot.sprite = badge;
+        slot.gameObject.SetActive(badge);
     }
 }

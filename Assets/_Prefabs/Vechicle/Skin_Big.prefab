@@ -66,7 +66,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: f7635fae74a91dc468a57a1673dca578, type: 3}
       propertyPath: m_Name
-      value: ANI_Traktor_Big
+      value: Skin_Big
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: f7635fae74a91dc468a57a1673dca578, type: 3}
       propertyPath: m_IsActive
@@ -111,7 +111,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 406516850380410592, guid: 73bc42c461d98824abd63f847c5ef710, type: 3}
       propertyPath: m_IsActive
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 2757224435356989279, guid: 73bc42c461d98824abd63f847c5ef710, type: 3}
       propertyPath: m_LocalScale.x

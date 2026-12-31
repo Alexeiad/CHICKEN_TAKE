@@ -18,7 +18,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 406516850380410592, guid: 73bc42c461d98824abd63f847c5ef710, type: 3}
       propertyPath: m_IsActive
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 2757224435356989279, guid: 73bc42c461d98824abd63f847c5ef710, type: 3}
       propertyPath: m_LocalScale.x
@@ -245,7 +245,7 @@ PrefabInstance:
       objectReference: {fileID: 2100000, guid: 746e796d32215304e87ef0b043568fb2, type: 2}
     - target: {fileID: 919132149155446097, guid: ab03223c2b8f8ca4fb90141151562363, type: 3}
       propertyPath: m_Name
-      value: ANI_Traktor_F1_Animation_1
+      value: Skin_Race
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: ab03223c2b8f8ca4fb90141151562363, type: 3}
       propertyPath: m_IsActive

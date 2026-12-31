@@ -12,4 +12,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f62ca37b6979d2c41b9766b1dd6c4e82, type: 3}
   m_Name: SkinCatalog
   m_EditorClassIdentifier: 
-  cards: []
+  cards:
+  - type: 0
+    title: Manual
+    description: Manual - Description
+    badges: []
+  - type: 1
+    title: Race
+    description: Race - Description
+    badges: []
+  - type: 2
+    title: Big
+    description: Big - Description
+    badges: []
